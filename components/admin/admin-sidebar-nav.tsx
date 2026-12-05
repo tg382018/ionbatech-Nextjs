@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, LayoutDashboard, LogOut, Settings2 } from "lucide-react";
+import { BatteryCharging, BookOpen, LayoutDashboard, LogOut, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/admin/dashboard", label: "Genel bakış", icon: LayoutDashboard },
   { href: "/admin/dashboard/blog", label: "Blog", icon: BookOpen },
+  { href: "/admin/dashboard/hesaplayici", label: "Batarya hesaplayıcı", icon: BatteryCharging },
   { href: "/admin/dashboard/ayarlar", label: "Ayarlar", icon: Settings2 },
 ] as const;
 

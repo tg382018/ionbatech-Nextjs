@@ -5,7 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { Parallax } from "react-scroll-parallax";
-import { useEffect, useRef, type VideoHTMLAttributes } from "react";
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type VideoHTMLAttributes,
+} from "react";
 
 import {
   heroBanner,
@@ -20,6 +25,18 @@ const trustIcons = {
   shield: ShieldCheck,
   headset: Headset,
 } as const;
+
+const subscribeToHydration = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+function useHydrated() {
+  return useSyncExternalStore(
+    subscribeToHydration,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+}
 
 function isExternalHref(href: string) {
   return (
@@ -137,7 +154,8 @@ function HeroSecondaryCta({ href, label }: { href: string; label: string }) {
 
 export function HeroBanner() {
   const reduceMotion = useReducedMotion();
-  const instant = !!reduceMotion;
+  const hydrated = useHydrated();
+  const instant = hydrated && !!reduceMotion;
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {

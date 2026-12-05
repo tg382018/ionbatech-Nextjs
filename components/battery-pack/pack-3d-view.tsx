@@ -1,0 +1,278 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import type { HolderMode, PackResult } from "@/lib/battery-pack/pack";
+
+/** Kamera eğimi (rad). Sabit; yalnızca yaw (yatay dönüş) kullanıcıdan gelir. */
+const TILT = 0.55;
+const SIN = Math.sin(TILT);
+const COS = Math.cos(TILT);
+const INITIAL_YAW = -0.62;
+/** Bu hücre sayısının üstünde otomatik dönüş kapalı (performans). */
+const AUTO_ROTATE_MAX_CELLS = 120;
+
+/** Holder yakasının yüksekliği (mm) — hücrenin her iki ucunda. */
+const COLLAR_H = 7;
+
+type Props = {
+  result: PackResult;
+  holder: HolderMode;
+  pitchMm: number;
+};
+
+type P = { x: number; y: number };
+
+export function Pack3DView({ result, holder, pitchMm }: Props) {
+  const [yaw, setYaw] = useState(INITIAL_YAW);
+  const interacted = useRef(false);
+  const drag = useRef<{ x: number; yaw: number } | null>(null);
+
+  const { cell, chemistry, cellCount } = result;
+  const cols = result.gridCols;
+  const rows = result.gridRows;
+
+  // Yavaş otomatik dönüş (kullanıcı dokunana kadar, hareket azaltma tercihine saygılı).
+  useEffect(() => {
+    if (cellCount > AUTO_ROTATE_MAX_CELLS) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      if (!interacted.current) {
+        setYaw((y) => y + (now - last) * 0.00018);
+      }
+      last = now;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [cellCount]);
+
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+
+  /** Dünya (x: seri yönü, z: paralel yönü, y: yukarı; mm) → ekran. */
+  const project = (x: number, y: number, z: number): P & { depth: number } => {
+    const xr = x * cosY - z * sinY;
+    const zr = x * sinY + z * cosY;
+    return { x: xr, y: zr * SIN - y * COS, depth: zr };
+  };
+
+  const W = cols * pitchMm;
+  const L = rows * pitchMm;
+  const r = cell.diameterMm / 2;
+  const hasHolder = holder === "holder";
+  const slab = hasHolder ? 2.5 : 0;
+  const cellH = cell.lengthMm;
+
+  // Hücre merkezleri
+  const cells: { x: number; z: number }[] = [];
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      cells.push({
+        x: (i + 0.5) * pitchMm - W / 2,
+        z: (j + 0.5) * pitchMm - L / 2,
+      });
+    }
+  }
+  const sorted = cells
+    .map((c) => ({ ...c, d: project(c.x, 0, c.z).depth }))
+    .sort((a, b) => a.d - b.d);
+
+  // Görünüm kutusu
+  const corners = [
+    [-W / 2, -L / 2],
+    [W / 2, -L / 2],
+    [W / 2, L / 2],
+    [-W / 2, L / 2],
+  ];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [cx, cz] of corners) {
+    for (const y of [0, cellH + slab]) {
+      const p = project(cx, y, cz);
+      minX = Math.min(minX, p.x - r);
+      maxX = Math.max(maxX, p.x + r);
+      minY = Math.min(minY, p.y - r * SIN);
+      maxY = Math.max(maxY, p.y + r * SIN);
+    }
+  }
+  const pad = Math.max(maxX - minX, maxY - minY) * 0.06 + 4;
+  const vb = `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`;
+
+  const pts = (arr: P[]) => arr.map((p) => `${p.x},${p.y}`).join(" ");
+
+  /** Kalın plaka: kenar paralelkenarları + üst yüz. */
+  const renderSlab = (yTop: number, thickness: number, key: string, holes: boolean) => {
+    const top = corners.map(([cx, cz]) => project(cx, yTop, cz));
+    const bottom = corners.map(([cx, cz]) => project(cx, yTop - thickness, cz));
+    const sides = [0, 1, 2, 3].map((i) => {
+      const j = (i + 1) % 4;
+      return (
+        <polygon
+          key={`${key}-s${i}`}
+          points={pts([top[i], top[j], bottom[j], bottom[i]])}
+          fill="#1d2026"
+          stroke="#2a2f3a"
+          strokeWidth={0.4}
+        />
+      );
+    });
+    let d = `M ${top.map((p) => `${p.x} ${p.y}`).join(" L ")} Z`;
+    if (holes) {
+      for (const c of cells) {
+        const o = project(c.x, yTop, c.z);
+        const rr = r * 1.02;
+        d += ` M ${o.x - rr} ${o.y} A ${rr} ${rr * SIN} 0 1 0 ${o.x + rr} ${o.y} A ${rr} ${rr * SIN} 0 1 0 ${o.x - rr} ${o.y} Z`;
+      }
+    }
+    return (
+      <g key={key}>
+        {sides}
+        <path d={d} fill="#2a2e36" fillRule="evenodd" stroke="#4a5060" strokeWidth={0.5} />
+      </g>
+    );
+  };
+
+  const gradBody = `body-${chemistry}`;
+  const wrapA = chemistry === "lifepo4" ? "#0f5f55" : "#1b3a80";
+  const wrapB = chemistry === "lifepo4" ? "#3fc4b2" : "#5b8fe8";
+
+  function onPointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    interacted.current = true;
+    drag.current = { x: e.clientX, yaw };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
+    if (!drag.current) return;
+    setYaw(drag.current.yaw + (e.clientX - drag.current.x) * 0.01);
+  }
+  function onPointerUp() {
+    drag.current = null;
+  }
+  function onKeyDown(e: React.KeyboardEvent<SVGSVGElement>) {
+    if (e.key === "ArrowLeft") {
+      interacted.current = true;
+      setYaw((y) => y - 0.12);
+    } else if (e.key === "ArrowRight") {
+      interacted.current = true;
+      setYaw((y) => y + 0.12);
+    }
+  }
+
+  return (
+    <div className="relative">
+      <svg
+        viewBox={vb}
+        role="img"
+        tabIndex={0}
+        aria-label={`${result.label} batarya paketi, ${cols} × ${rows} yerleşim, 3 boyutlu görünüm. Sol ve sağ ok tuşlarıyla veya sürükleyerek döndürün.`}
+        className="h-64 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-72"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onKeyDown={onKeyDown}
+      >
+        <defs>
+          <linearGradient id={gradBody} x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor={wrapA} />
+            <stop offset="0.35" stopColor={wrapB} />
+            <stop offset="0.6" stopColor={wrapA} />
+            <stop offset="1" stopColor="#0b1220" />
+          </linearGradient>
+          <linearGradient id="collar-body" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#23262c" />
+            <stop offset="0.4" stopColor="#4a4f59" />
+            <stop offset="1" stopColor="#15171b" />
+          </linearGradient>
+          <radialGradient id="cap-top" cx="0.4" cy="0.4" r="0.8">
+            <stop offset="0" stopColor="#fafafa" />
+            <stop offset="0.7" stopColor="#d4d4d8" />
+            <stop offset="1" stopColor="#8b8f98" />
+          </radialGradient>
+        </defs>
+
+        {/* Zemin gölgesi */}
+        <ellipse
+          cx={(minX + maxX) / 2}
+          cy={maxY - (maxY - minY) * 0.04}
+          rx={(maxX - minX) / 2}
+          ry={(maxY - minY) * 0.05}
+          fill="#1f3a2a"
+          opacity={0.16}
+        />
+
+        {hasHolder ? renderSlab(slab, slab, "base", false) : null}
+
+        {sorted.map((c, i) => {
+          const base = project(c.x, slab, c.z);
+          const topY = base.y - cellH * COS;
+          const ry = r * SIN;
+
+          /** Hücreye oturan yaka (collar): gövde + halka şeklinde üst yüz. */
+          const collar = (yBottom: number, key: string) => {
+            const rc = Math.min(pitchMm / 2 - 0.15, r + 2.2);
+            const rcy = rc * SIN;
+            const yb = base.y - (yBottom - slab) * COS;
+            const yt = yb - COLLAR_H * COS;
+            const ring =
+              `M ${base.x - rc} ${yt} A ${rc} ${rcy} 0 1 0 ${base.x + rc} ${yt} A ${rc} ${rcy} 0 1 0 ${base.x - rc} ${yt} Z` +
+              ` M ${base.x - r} ${yt} A ${r} ${ry} 0 1 0 ${base.x + r} ${yt} A ${r} ${ry} 0 1 0 ${base.x - r} ${yt} Z`;
+            return (
+              <g key={key}>
+                <path
+                  d={`M ${base.x - rc} ${yt} L ${base.x - rc} ${yb} A ${rc} ${rcy} 0 0 0 ${base.x + rc} ${yb} L ${base.x + rc} ${yt} Z`}
+                  fill="url(#collar-body)"
+                />
+                <path
+                  d={ring}
+                  fill="#30343d"
+                  fillRule="evenodd"
+                  stroke="#4a5163"
+                  strokeWidth={0.35}
+                />
+              </g>
+            );
+          };
+
+          return (
+            <g key={i}>
+              <path
+                d={`M ${base.x - r} ${topY} L ${base.x - r} ${base.y} A ${r} ${ry} 0 0 0 ${base.x + r} ${base.y} L ${base.x + r} ${topY} Z`}
+                fill={`url(#${gradBody})`}
+              />
+              {hasHolder ? collar(slab, "c-bottom") : null}
+              {hasHolder ? collar(slab + cellH - COLLAR_H, "c-top") : null}
+              {/* Uç kapağı: yakanın içinde hafif gömülü */}
+              <ellipse
+                cx={base.x}
+                cy={topY + (hasHolder ? 0.8 * COS : 0)}
+                rx={r}
+                ry={ry}
+                fill="url(#cap-top)"
+                stroke="#475569"
+                strokeWidth={0.3}
+              />
+              <ellipse
+                cx={base.x}
+                cy={topY + (hasHolder ? 0.8 * COS : 0)}
+                rx={r * 0.45}
+                ry={ry * 0.45}
+                fill="#e2e8f0"
+                stroke="#94a3b8"
+                strokeWidth={0.25}
+              />
+            </g>
+          );
+        })}
+      </svg>
+      <p className="pointer-events-none absolute bottom-1 right-2 text-[0.65rem] uppercase tracking-wider text-muted-foreground">
+        Sürükleyerek döndürün
+      </p>
+    </div>
+  );
+}

@@ -66,19 +66,24 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
   const slab = hasHolder ? 2.5 : 0;
   const cellH = cell.lengthMm;
 
-  // Hücre merkezleri
-  const cells: { x: number; z: number }[] = [];
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      cells.push({
-        x: (i + 0.5) * pitchMm - W / 2,
-        z: (j + 0.5) * pitchMm - L / 2,
-      });
+  // Hücre merkezleri (katman başına cols × rows; 2 katta üst katman kalan hücreler)
+  const layers = result.layers;
+  const cells: { x: number; z: number; layer: number }[] = [];
+  for (let layer = 0; layer < layers; layer++) {
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        if (layer * cols * rows + j * cols + i >= cellCount) continue;
+        cells.push({
+          x: (i + 0.5) * pitchMm - W / 2,
+          z: (j + 0.5) * pitchMm - L / 2,
+          layer,
+        });
+      }
     }
   }
   const sorted = cells
     .map((c) => ({ ...c, d: project(c.x, 0, c.z).depth }))
-    .sort((a, b) => a.d - b.d);
+    .sort((a, b) => a.d - b.d || a.layer - b.layer);
 
   // Görünüm kutusu
   const corners = [
@@ -92,7 +97,7 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
   let minY = Infinity;
   let maxY = -Infinity;
   for (const [cx, cz] of corners) {
-    for (const y of [0, cellH + slab]) {
+    for (const y of [0, layers * cellH + slab]) {
       const p = project(cx, y, cz);
       minX = Math.min(minX, p.x - r);
       maxX = Math.max(maxX, p.x + r);
@@ -169,7 +174,7 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
         viewBox={vb}
         role="img"
         tabIndex={0}
-        aria-label={`${result.label} batarya paketi, ${cols} × ${rows} yerleşim, 3 boyutlu görünüm. Sol ve sağ ok tuşlarıyla veya sürükleyerek döndürün.`}
+        aria-label={`${result.label} batarya paketi, ${cols} × ${rows} yerleşim, ${layers} kat, 3 boyutlu görünüm. Sol ve sağ ok tuşlarıyla veya sürükleyerek döndürün.`}
         className="h-64 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-72"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -209,7 +214,7 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
         {hasHolder ? renderSlab(slab, slab, "base", false) : null}
 
         {sorted.map((c, i) => {
-          const base = project(c.x, slab, c.z);
+          const base = project(c.x, slab + c.layer * cellH, c.z);
           const topY = base.y - cellH * COS;
           const ry = r * SIN;
 

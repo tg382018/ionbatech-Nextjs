@@ -12,12 +12,15 @@ import {
   cellPitch,
   defaultGrid,
   gridOptions,
+  type Layers,
   type CellKey,
   type Chemistry,
   type HolderMode,
   type PackInput,
   type TargetVoltage,
 } from "@/lib/battery-pack/pack";
+import { calcPricing } from "@/lib/battery-pack/pricing";
+import type { PackSettings } from "@/lib/battery-pack/settings";
 import { cn } from "@/lib/utils";
 
 /** Hücre kılıf renkleri 3B görünümle aynı. */
@@ -135,23 +138,35 @@ function Choice({
   );
 }
 
-export function BatteryPackCalculator() {
+function Money({ usd, rate }: { usd: number; rate: number }) {
+  return (
+    <span className="tabular-nums">
+      {usd.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $
+      <span className="ml-2 text-muted-foreground">
+        {Math.round(usd * rate).toLocaleString("tr-TR")} ₺
+      </span>
+    </span>
+  );
+}
+
+export function BatteryPackCalculator({ settings }: { settings: PackSettings }) {
   const [voltage, setVoltage] = useState<TargetVoltage>(12);
   const [packAh, setPackAh] = useState<number>(12);
-  const [cell, setCell] = useState<CellKey>("21700");
+  const [cell, setCell] = useState<CellKey>("32700");
   const [holder, setHolder] = useState<HolderMode>("holder");
-
+  const [layers, setLayers] = useState<Layers>(1);
   const [gridPick, setGridPick] = useState<string | null>(null);
 
-  const base: PackInput = { voltage, packAh, cell, holder };
-  const baseResult = calcPack(base);
-  const options = gridOptions(baseResult.cellCount);
-  const [dc, dr] = defaultGrid(baseResult.series, baseResult.parallel);
-  // Seçili yerleşim mevcut hücre sayısına uymuyorsa varsayılana dön.
+  const base: PackInput = { voltage, packAh, cell, holder, layers };
+  const baseResult = calcPack(base, settings);
+  const options = gridOptions(baseResult.footprint);
+  const [dc, dr] = defaultGrid(baseResult.footprint);
+  // Seçili yerleşim mevcut hücre sayısına uymuyorsa dengeli yerleşime dön.
   const picked = options.find(([a, b]) => `${a}x${b}` === gridPick);
   const grid = picked ?? ([dc, dr] as const);
   const input: PackInput = { ...base, grid };
-  const result = calcPack(input);
+  const result = calcPack(input, settings);
+  const pricing = calcPricing(result, holder, settings);
   const chem = CHEMISTRY_SPEC[result.chemistry];
   const tr = (n: number) => n.toLocaleString("tr-TR");
 
@@ -160,172 +175,251 @@ export function BatteryPackCalculator() {
     ["Şarj gerilimi", `${tr(result.chargeV)} V`],
     ["Kapasite", `${result.actualAh} Ah`],
     ["Enerji", `${tr(result.energyWh)} Wh`],
-    ["Yerleşim", `${result.gridCols} × ${result.gridRows} hücre`],
+    [
+      "Yerleşim",
+      `${result.gridCols} × ${result.gridRows} hücre${result.layers === 2 ? ", 2 kat" : ""}`,
+    ],
     [
       "Net ölçü",
       `${tr(result.widthMm)} × ${tr(result.lengthMm)} × ${tr(result.heightMm)} mm`,
     ],
   ];
+  if (result.weightKg !== null) specs.push(["Ağırlık", `${tr(result.weightKg)} kg`]);
 
   return (
     <div>
-        <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-10">
-          <div>
-            <Section title="Hücre tipi">
-              <div className="grid grid-cols-2 gap-2">
-                {CELLS.map((c) => (
+      <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-10">
+        <div>
+          <Section title="Hücre tipi">
+            <div className="grid grid-cols-2 gap-2">
+              {CELLS.map((c) => (
+                <Choice key={c.key} active={c.key === cell} onClick={() => setCell(c.key)}>
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={cn("size-2.5 rounded-full", CHEM_DOT[c.chemistry])}
+                      aria-hidden
+                    />
+                    <span className="font-semibold">{c.label}</span>
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {CHEMISTRY_SPEC[c.chemistry].label}, {c.ah} Ah
+                  </span>
+                </Choice>
+              ))}
+            </div>
+          </Section>
+
+          <Section
+            title="Gerilim"
+            aside={<span className="text-sm font-semibold tabular-nums">{voltage} V</span>}
+          >
+            <StepSlider
+              label="Gerilim"
+              options={VOLTAGES}
+              value={voltage}
+              onChange={setVoltage}
+              unit="V"
+            />
+          </Section>
+
+          <Section
+            title="Paket kapasitesi"
+            aside={<span className="text-sm font-semibold tabular-nums">{packAh} Ah</span>}
+          >
+            <StepSlider
+              label="Paket kapasitesi"
+              options={PACK_AH_OPTIONS}
+              value={packAh as (typeof PACK_AH_OPTIONS)[number]}
+              onChange={setPackAh}
+              unit="Ah"
+            />
+            <p className="mt-2 text-xs text-muted-foreground">
+              Hücre kapasitesi sabit olduğu için paralel sayısı buna göre yukarı
+              yuvarlanır.
+            </p>
+          </Section>
+
+          <Section title="Kat">
+            <div className="grid grid-cols-2 gap-2">
+              {([1, 2] as const).map((l) => (
+                <Choice
+                  key={l}
+                  active={layers === l}
+                  onClick={() => {
+                    setLayers(l);
+                    setGridPick(null);
+                  }}
+                >
+                  <span className="block font-semibold">{l} kat</span>
+                  <span className="text-xs text-muted-foreground">
+                    {l === 1 ? "Tek sıra, alçak" : "Yarı alan, üst üste"}
+                  </span>
+                </Choice>
+              ))}
+            </div>
+          </Section>
+
+          <Section
+            title="Hücre yerleşimi"
+            aside={
+              <span className="text-xs text-muted-foreground">
+                {result.footprint} hücre / kat
+              </span>
+            }
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {options.map(([a, b]) => {
+                const r = calcPack({ ...base, grid: [a, b] }, settings);
+                const key = `${a}x${b}`;
+                const isDefault = a === dc && b === dr;
+                return (
                   <Choice
-                    key={c.key}
-                    active={c.key === cell}
-                    onClick={() => setCell(c.key)}
+                    key={key}
+                    active={a === grid[0] && b === grid[1]}
+                    onClick={() => setGridPick(isDefault ? null : key)}
                   >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className={cn("size-2.5 rounded-full", CHEM_DOT[c.chemistry])}
-                        aria-hidden
-                      />
-                      <span className="font-semibold">{c.label}</span>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold tabular-nums">
+                        {a} × {b}
+                      </span>
+                      {isDefault ? (
+                        <span className="text-[0.65rem] text-muted-foreground">dengeli</span>
+                      ) : null}
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {CHEMISTRY_SPEC[c.chemistry].label}, {c.ah} Ah
+                    <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                      {tr(r.widthMm)} × {tr(r.lengthMm)} mm
                     </span>
                   </Choice>
-                ))}
-              </div>
-            </Section>
-
-            <Section
-              title="Gerilim"
-              aside={
-                <span className="text-sm font-semibold tabular-nums">{voltage} V</span>
-              }
-            >
-              <StepSlider
-                label="Gerilim"
-                options={VOLTAGES}
-                value={voltage}
-                onChange={setVoltage}
-                unit="V"
-              />
-            </Section>
-
-            <Section
-              title="Paket kapasitesi"
-              aside={
-                <span className="text-sm font-semibold tabular-nums">{packAh} Ah</span>
-              }
-            >
-              <StepSlider
-                label="Paket kapasitesi"
-                options={PACK_AH_OPTIONS}
-                value={packAh as (typeof PACK_AH_OPTIONS)[number]}
-                onChange={setPackAh}
-                unit="Ah"
-              />
-              <p className="mt-2 text-xs text-muted-foreground">
-                Hücre kapasitesi sabit olduğu için paralel sayısı buna göre
-                yukarı yuvarlanır.
-              </p>
-            </Section>
-
-            <Section
-              title="Hücre yerleşimi"
-              aside={
-                <span className="text-xs text-muted-foreground">
-                  {result.cellCount} hücre
-                </span>
-              }
-            >
-              <div className="grid grid-cols-2 gap-2">
-                {options.map(([a, b]) => {
-                  const r = calcPack({ ...base, grid: [a, b] });
-                  const key = `${a}x${b}`;
-                  const isDefault = a === dc && b === dr;
-                  return (
-                    <Choice
-                      key={key}
-                      active={a === grid[0] && b === grid[1]}
-                      onClick={() => setGridPick(isDefault ? null : key)}
-                    >
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="font-semibold tabular-nums">
-                          {a} × {b}
-                        </span>
-                        {isDefault ? (
-                          <span className="text-[0.65rem] text-muted-foreground">
-                            {result.label}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
-                        {tr(r.widthMm)} × {tr(r.lengthMm)} mm
-                      </span>
-                    </Choice>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Hücre sayısı sabit; tam bölenlerine göre farklı yerleşimler
-                seçebilirsiniz. Elektriksel {result.label} bağlantısı değişmez,
-                nikel şerit yönü yerleşime göre planlanır.
-              </p>
-            </Section>
-
-            <Section title="Pil tutucu">
-              <div className="grid grid-cols-2 gap-2">
-                <Choice active={holder === "holder"} onClick={() => setHolder("holder")}>
-                  <span className="block font-semibold">Tutuculu</span>
-                  <span className="text-xs text-muted-foreground">
-                    Braketle sabitlenir
-                  </span>
-                </Choice>
-                <Choice active={holder === "none"} onClick={() => setHolder("none")}>
-                  <span className="block font-semibold">Tutucusuz</span>
-                  <span className="text-xs text-muted-foreground">
-                    Çıplak, makaronlu
-                  </span>
-                </Choice>
-              </div>
-            </Section>
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="font-[family-name:var(--font-hero-serif)] text-5xl font-semibold tracking-tight">
-                {result.label}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {result.cellCount} adet {result.cell.label} · {chem.label}
-              </p>
+                );
+              })}
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Hücre sayısı sabit; tam bölenlerine göre farklı yerleşimler
+              seçebilirsiniz. Elektriksel {result.label} bağlantısı değişmez,
+              nikel şerit yönü yerleşime göre planlanır.
+            </p>
+          </Section>
 
-            <div className="mt-3 rounded-xl bg-accent/50 ring-1 ring-border">
-              <Pack3DView
-                result={result}
-                holder={holder}
-                pitchMm={cellPitch(result.cell, holder)}
-              />
+          <Section title="Pil tutucu">
+            <div className="grid grid-cols-2 gap-2">
+              <Choice active={holder === "holder"} onClick={() => setHolder("holder")}>
+                <span className="block font-semibold">Tutuculu</span>
+                <span className="text-xs text-muted-foreground">Braketle sabitlenir</span>
+              </Choice>
+              <Choice active={holder === "none"} onClick={() => setHolder("none")}>
+                <span className="block font-semibold">Tutucusuz</span>
+                <span className="text-xs text-muted-foreground">Çıplak, makaronlu</span>
+              </Choice>
             </div>
+          </Section>
+        </div>
 
-            <dl className="mt-4 divide-y text-sm">
-              {specs.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4 py-2">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="font-medium tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-
-            {result.note ? (
-              <p className="mt-3 text-sm text-muted-foreground">{result.note}</p>
-            ) : null}
-
-            <p className="mt-4 text-xs text-muted-foreground">
-              Değerler tipik hücre verisinden hesaplanır. Üretici veri
-              sayfasından doğrulayın.
+        <div className="min-w-0">
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="font-[family-name:var(--font-hero-serif)] text-5xl font-semibold tracking-tight">
+              {result.label}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {result.cellCount} adet {result.cell.label} · {chem.label}
             </p>
           </div>
+
+          <div className="mt-3 rounded-xl bg-accent/50 ring-1 ring-border">
+            <Pack3DView
+              result={result}
+              holder={holder}
+              pitchMm={cellPitch(result.cell, holder, settings)}
+            />
+          </div>
+
+          <dl className="mt-4 divide-y text-sm">
+            {specs.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 py-2">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="font-medium tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {result.note ? (
+            <p className="mt-3 text-sm text-muted-foreground">{result.note}</p>
+          ) : null}
+
+          <div className="mt-6 border-t pt-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-sm font-semibold">Maliyet ve fiyat</h2>
+              <span className="text-xs text-muted-foreground">
+                Kur: {tr(pricing?.usdTry ?? settings.usdTry)} ₺
+              </span>
+            </div>
+            {pricing ? (
+              <>
+                <dl className="mt-2 divide-y text-sm">
+                  {(
+                    [
+                      ["Maliyet", pricing.costUsd],
+                      ["Web satış fiyatı", pricing.webUsd],
+                      ["Pazaryeri satış fiyatı", pricing.marketUsd],
+                      ["Net kâr (web)", pricing.profitWebUsd],
+                      ["Net kâr (pazaryeri)", pricing.profitMarketUsd],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-4 py-2">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className="font-medium">
+                        <Money usd={v} rate={pricing.usdTry} />
+                      </dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between gap-4 py-2">
+                    <dt className="text-muted-foreground">Liste fiyatı (maliyet / satış)</dt>
+                    <dd className="text-right font-medium tabular-nums">
+                      {pricing.listCostUsd.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} $ /{" "}
+                      {pricing.listSaleUsd.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} $
+                    </dd>
+                  </div>
+                </dl>
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                    Reçete kalemleri
+                  </summary>
+                  <table className="mt-2 w-full">
+                    <tbody className="divide-y">
+                      {pricing.lines.map((l) => (
+                        <tr key={l.key}>
+                          <td className="py-1.5">
+                            {l.label}
+                            {l.hint ? (
+                              <span className="ml-2 text-xs text-muted-foreground">{l.hint}</span>
+                            ) : null}
+                          </td>
+                          <td className="py-1.5 text-right tabular-nums">
+                            {l.usd.toLocaleString("tr-TR", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}{" "}
+                            $
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {result.cell.label} için fiyat verisi tanımlı değil. Fiyat ve
+                katsayılar sayfasından açabilirsiniz.
+              </p>
+            )}
+          </div>
+
+          <p className="mt-4 text-xs text-muted-foreground">
+            Değerler tipik hücre verisinden hesaplanır. Üretici veri sayfasından
+            doğrulayın.
+          </p>
         </div>
+      </div>
     </div>
   );
 }

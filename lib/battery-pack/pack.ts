@@ -1,16 +1,22 @@
+import {
+  DEFAULT_PACK_SETTINGS,
+  type CellKey,
+  type PackSettings,
+} from "@/lib/battery-pack/settings";
 import { storeBaseUrl } from "@/lib/constants";
 
 /**
  * Batarya paketi hesaplayıcı — saf hesaplama modülü (UI bağımsız).
  *
- * ÖNEMLİ: `CELLS` içindeki hücre kapasiteleri ve `holderPitchMm` değerleri
- * tipik katalog değerleridir. Mağazada sattığınız gerçek hücre/tutucu
- * ürünlerine göre burada güncelleyin; arayüz ve hesap otomatik uyum sağlar.
+ * Hücre kapasiteleri ve fiziksel ölçüler `CELLS` içinde; holder aralığı,
+ * yükseklik ve ağırlık gibi değiştirilebilir değerler `PackSettings`
+ * (admin panelden düzenlenir) içinden gelir.
  */
 
+export type { CellKey } from "@/lib/battery-pack/settings";
 export type Chemistry = "li-ion" | "lifepo4";
-export type CellKey = "18650" | "21700" | "32700" | "32140";
 export type HolderMode = "holder" | "none";
+export type Layers = 1 | 2;
 
 export const VOLTAGES = [12, 24, 36, 48, 60, 72] as const;
 export type TargetVoltage = (typeof VOLTAGES)[number];
@@ -28,9 +34,7 @@ export type CellSpec = {
   diameterMm: number;
   /** Hücre boyu (mm). */
   lengthMm: number;
-  /** Tutuculu dizilimde hücre başına adım (mm). */
-  holderPitchMm: number;
-  /** Tutucu eklediği toplam yükseklik (mm). */
+  /** Tutucu eklediği toplam yükseklik (mm) — ayarlarda yükseklik yoksa kullanılır. */
   holderExtraHeightMm: number;
   /** Mağaza kategori adresi (hücre). */
   storeHref: string;
@@ -52,7 +56,6 @@ export const CELLS: readonly CellSpec[] = [
     ah: 3,
     diameterMm: 18.4,
     lengthMm: 65,
-    holderPitchMm: 20.3,
     holderExtraHeightMm: 3,
     storeHref: `${storeBaseUrl}/lityum-ion-piller`,
   },
@@ -63,7 +66,6 @@ export const CELLS: readonly CellSpec[] = [
     ah: 5,
     diameterMm: 21.2,
     lengthMm: 70.5,
-    holderPitchMm: 22.8,
     holderExtraHeightMm: 3,
     storeHref: `${storeBaseUrl}/lityum-ion-piller`,
   },
@@ -74,7 +76,6 @@ export const CELLS: readonly CellSpec[] = [
     ah: 6,
     diameterMm: 32.5,
     lengthMm: 70.5,
-    holderPitchMm: 33.8,
     holderExtraHeightMm: 3,
     storeHref: `${storeBaseUrl}/lifepo4-piller`,
   },
@@ -85,7 +86,6 @@ export const CELLS: readonly CellSpec[] = [
     ah: 15,
     diameterMm: 32.5,
     lengthMm: 140.5,
-    holderPitchMm: 33.8,
     holderExtraHeightMm: 3,
     storeHref: `${storeBaseUrl}/lifepo4-piller`,
   },
@@ -105,17 +105,19 @@ const SERIES_TABLE: Record<Chemistry, Record<TargetVoltage, number>> = {
 const HOLDERLESS_GAP_MM = 0.6;
 /** Nikel şerit kalınlığı (mm) — iki uçta. */
 const NICKEL_MM = 0.15;
-/** Tutuculu paket için çerçeve payı (her iki kenar toplamı, mm). */
-const HOLDER_FRAME_MM = 2;
 /** Çıplak paket için yalıtım/makaron payı (toplam, mm). */
 const WRAP_MM = 1;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Hücre başına adım (mm): tutuculuda tutucu pitch'i, tutucusuzda çap + pay. */
-export function cellPitch(cell: CellSpec, holder: HolderMode): number {
+export function cellPitch(
+  cell: CellSpec,
+  holder: HolderMode,
+  settings: PackSettings = DEFAULT_PACK_SETTINGS
+): number {
   return holder === "holder"
-    ? cell.holderPitchMm
+    ? settings.cells[cell.key].holderPitchMm
     : cell.diameterMm + HOLDERLESS_GAP_MM;
 }
 
@@ -124,11 +126,18 @@ export type PackInput = {
   packAh: number;
   cell: CellKey;
   holder: HolderMode;
-  /** Fiziksel yerleşim [sütun, satır]; çarpımı hücre sayısına eşit olmalı. */
+  /** 1 veya 2 kat. 2 katta hücreler iki katman halinde üst üste dizilir. */
+  layers?: Layers;
+  /** Fiziksel yerleşim [sütun, satır]; çarpımı katman başına hücre sayısına eşit olmalı. */
   grid?: readonly [number, number];
 };
 
-/** Hücre sayısının tam bölenlerinden oluşan yerleşimler (küçük × büyük). */
+/** Bir katmandaki hücre sayısı. */
+export function footprintCount(cellCount: number, layers: Layers): number {
+  return layers === 2 ? Math.ceil(cellCount / 2) : cellCount;
+}
+
+/** Katman başına hücre sayısının tam bölenlerinden oluşan yerleşimler (küçük × büyük). */
 export function gridOptions(count: number): [number, number][] {
   const out: [number, number][] = [];
   for (let a = 1; a * a <= count; a++) {
@@ -137,9 +146,10 @@ export function gridOptions(count: number): [number, number][] {
   return out;
 }
 
-/** Elektriksel S×P dizilimine karşılık gelen varsayılan yerleşim. */
-export function defaultGrid(series: number, parallel: number): [number, number] {
-  return series <= parallel ? [series, parallel] : [parallel, series];
+/** Dengeli yerleşim: karekökü geçmeyen en büyük bölen × karşılığı (Excel mantığı). */
+export function defaultGrid(count: number): [number, number] {
+  const opts = gridOptions(count);
+  return opts[opts.length - 1];
 }
 
 export type PackResult = {
@@ -149,38 +159,55 @@ export type PackResult = {
   parallel: number;
   label: string; // ör. 3S4P
   cellCount: number;
+  layers: Layers;
+  /** Katman başına hücre sayısı (yerleşim bunun bölenleridir). */
+  footprint: number;
   nominalV: number;
   chargeV: number;
   actualAh: number;
   energyWh: number;
-  /** Net ölçü (mm): en (S yönü), boy (P yönü), yükseklik. */
+  /** Net ölçü (mm): en, boy, yükseklik. */
   widthMm: number;
   lengthMm: number;
   heightMm: number;
-  /** Fiziksel yerleşim: sütun × satır. */
+  /** Ağırlık (kg); ayarlarda ağırlık yoksa null. */
+  weightKg: number | null;
+  /** Fiziksel yerleşim: sütun × satır (tek katman). */
   gridCols: number;
   gridRows: number;
   /** Hedef Ah tam karşılanmadıysa açıklama. */
   note: string | null;
 };
 
-export function calcPack(input: PackInput): PackResult {
+export function calcPack(
+  input: PackInput,
+  settings: PackSettings = DEFAULT_PACK_SETTINGS
+): PackResult {
   const cell = getCell(input.cell);
+  const cs = settings.cells[cell.key];
   const chem = CHEMISTRY_SPEC[cell.chemistry];
+  const layers: Layers = input.layers === 2 ? 2 : 1;
   const series = SERIES_TABLE[cell.chemistry][input.voltage];
   const parallel = Math.max(1, Math.ceil(input.packAh / cell.ah));
   const actualAh = parallel * cell.ah;
   const chargeV = Math.round(series * chem.chargeV * 100) / 100;
 
   const count = series * parallel;
+  const footprint = footprintCount(count, layers);
   const [gridCols, gridRows] =
-    input.grid && input.grid[0] * input.grid[1] === count
+    input.grid && input.grid[0] * input.grid[1] === footprint
       ? input.grid
-      : defaultGrid(series, parallel);
-  const pitch = cellPitch(cell, input.holder);
-  const margin = input.holder === "holder" ? HOLDER_FRAME_MM : WRAP_MM;
-  const heightExtra =
-    input.holder === "holder" ? cell.holderExtraHeightMm : NICKEL_MM * 2;
+      : defaultGrid(footprint);
+  const pitch = cellPitch(cell, input.holder, settings);
+  const holder = input.holder === "holder";
+
+  const widthMm = round1(gridCols * pitch + (holder ? settings.extraWidthMm : WRAP_MM));
+  const lengthMm = round1(gridRows * pitch + (holder ? 0 : WRAP_MM));
+  const heightMm = round1(
+    holder && cs.heightMm
+      ? cs.heightMm[layers - 1]
+      : layers * (cell.lengthMm + (holder ? cell.holderExtraHeightMm : NICKEL_MM * 2))
+  );
 
   return {
     cell,
@@ -188,16 +215,21 @@ export function calcPack(input: PackInput): PackResult {
     series,
     parallel,
     label: `${series}S${parallel}P`,
-    cellCount: series * parallel,
+    cellCount: count,
+    layers,
+    footprint,
     nominalV: Math.round(series * chem.nominalV * 10) / 10,
     chargeV,
     actualAh,
     energyWh: Math.round(series * chem.nominalV * actualAh),
-    widthMm: round1(gridCols * pitch + margin),
-    lengthMm: round1(gridRows * pitch + margin),
+    widthMm,
+    lengthMm,
+    heightMm,
+    weightKg: cs.weight
+      ? Math.round(((count * cs.weight.perCellG + cs.weight.baseG) / 1000) * 100) / 100
+      : null,
     gridCols,
     gridRows,
-    heightMm: round1(cell.lengthMm + heightExtra),
     note:
       actualAh !== input.packAh
         ? `Hedef ${input.packAh} Ah: ${cell.ah} Ah hücrelerle en yakın üst değer ${parallel} paralel = ${actualAh} Ah.`

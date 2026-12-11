@@ -1,17 +1,18 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { Pack3DView } from "@/components/battery-pack/pack-3d-view";
 import {
   CELLS,
   CHEMISTRY_SPEC,
-  PACK_AH_OPTIONS,
   VOLTAGES,
   calcPack,
   cellPitch,
   defaultGrid,
   gridOptions,
+  packAhOptions,
   type Layers,
   type CellKey,
   type Chemistry,
@@ -157,6 +158,8 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
   const [layers, setLayers] = useState<Layers>(1);
   const [gridPick, setGridPick] = useState<string | null>(null);
 
+  const capacityOptions = packAhOptions(cell);
+
   const base: PackInput = { voltage, packAh, cell, holder, layers };
   const baseResult = calcPack(base, settings);
   const options = gridOptions(baseResult.footprint);
@@ -193,7 +196,15 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
           <Section title="Hücre tipi">
             <div className="grid grid-cols-2 gap-2">
               {CELLS.map((c) => (
-                <Choice key={c.key} active={c.key === cell} onClick={() => setCell(c.key)}>
+                <Choice
+                  key={c.key}
+                  active={c.key === cell}
+                  onClick={() => {
+                    setCell(c.key);
+                    setPackAh(c.ah);
+                    setGridPick(null);
+                  }}
+                >
                   <span className="flex items-center gap-2">
                     <span
                       className={cn("size-2.5 rounded-full", CHEM_DOT[c.chemistry])}
@@ -226,13 +237,27 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
             title="Paket kapasitesi"
             aside={<span className="text-sm font-semibold tabular-nums">{packAh} Ah</span>}
           >
-            <StepSlider
-              label="Paket kapasitesi"
-              options={PACK_AH_OPTIONS}
-              value={packAh as (typeof PACK_AH_OPTIONS)[number]}
-              onChange={setPackAh}
-              unit="Ah"
-            />
+            <div className="relative">
+              <select
+                aria-label="Paket kapasitesi"
+                value={packAh}
+                onChange={(event) => {
+                  setPackAh(Number(event.target.value));
+                  setGridPick(null);
+                }}
+                className="h-10 w-full appearance-none rounded-lg border border-border bg-background py-0 pl-3 pr-10 text-sm font-medium tabular-nums outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
+              >
+                {capacityOptions.map((capacity) => (
+                  <option key={capacity} value={capacity}>
+                    {capacity} Ah
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+            </div>
             <p className="mt-2 text-xs text-muted-foreground">
               Hücre kapasitesi sabit olduğu için paralel sayısı buna göre yukarı
               yuvarlanır.

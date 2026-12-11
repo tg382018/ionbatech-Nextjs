@@ -21,8 +21,7 @@ export type Layers = 1 | 2;
 export const VOLTAGES = [12, 24, 36, 48, 60, 72] as const;
 export type TargetVoltage = (typeof VOLTAGES)[number];
 
-/** Paket Ah seçenekleri (hücre Ah'ı sabit; paralel sayısı buradan çıkar). */
-export const PACK_AH_OPTIONS = [6, 12, 18, 24, 30, 36, 48, 60, 72, 96, 120] as const;
+const MAX_PACK_AH = 120;
 
 export type CellSpec = {
   key: CellKey;
@@ -93,6 +92,15 @@ export const CELLS: readonly CellSpec[] = [
 
 export function getCell(key: CellKey): CellSpec {
   return CELLS.find((c) => c.key === key) ?? CELLS[0];
+}
+
+/** Paket kapasitesi, seçilen hücrenin Ah değeri kadar artar. */
+export function packAhOptions(key: CellKey): number[] {
+  const cellAh = getCell(key).ah;
+  return Array.from(
+    { length: Math.floor(MAX_PACK_AH / cellAh) },
+    (_, index) => (index + 1) * cellAh
+  );
 }
 
 /** Hedef voltaja karşılık gelen standart seri hücre sayıları. */

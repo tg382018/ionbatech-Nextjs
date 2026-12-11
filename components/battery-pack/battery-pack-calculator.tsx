@@ -3,6 +3,8 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { PackPriceDonut } from "@/components/battery-pack/pack-price-donut";
+import { PackSummaryBar } from "@/components/battery-pack/pack-summary-bar";
 import { PackCellMap } from "@/components/battery-pack/pack-cell-map";
 import { Pack3DView } from "@/components/battery-pack/pack-3d-view";
 import {
@@ -450,6 +452,7 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
 
   return (
     <div>
+      <PackSummaryBar result={result} pricing={pricing} />
       {formTabs}
       <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-10">
         {controls}
@@ -509,7 +512,8 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
             </div>
             {pricing ? (
               <>
-                <dl className="mt-2 divide-y text-sm">
+                <PackPriceDonut pricing={pricing} />
+                <dl className="mt-4 divide-y text-sm">
                   {(
                     [
                       ["Maliyet", pricing.costUsd],

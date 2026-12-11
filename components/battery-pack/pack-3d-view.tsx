@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2 } from "lucide-react";
+import { Maximize2, Pause, Play, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { PackModal, PackModalLayout } from "@/components/battery-pack/pack-modal";
@@ -12,6 +12,18 @@ import {
   groupTopPolarity,
 } from "@/lib/battery-pack/layout";
 import { PRISMATIC_SEPARATOR_MM, type HolderMode, type PackResult } from "@/lib/battery-pack/pack";
+
+/** Montaj animasyonu: toplam süre (ms) ve aşama aralıkları (0–1 ilerleme). */
+const ASM_MS = 9000;
+const ASM = {
+  slab: [0, 0.12],
+  cells: [0.12, 0.62],
+  links: [0.62, 0.82],
+  bms: [0.82, 0.92],
+  badges: [0.92, 0.98],
+} as const;
+const stage = (p: number, a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 const INITIAL_YAW = -0.62;
 const INITIAL_TILT = 0.55;
@@ -74,12 +86,36 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const [showLinks, setShowLinks] = useState(true);
   const [animate, setAnimate] = useState(true);
+  /** Montaj ilerlemesi (0–1); null = montaj modu kapalı, paket tam görünür. */
+  const [asm, setAsm] = useState<number | null>(null);
+  const [asmPlaying, setAsmPlaying] = useState(false);
+  const asmRef = useRef(0);
   const cameraRaf = useRef(0);
   const interacted = useRef(false);
   const drag = useRef<{ x: number; y: number; yaw: number; tilt: number; moved: boolean } | null>(
     null
   );
   useEffect(() => () => cancelAnimationFrame(cameraRaf.current), []);
+
+  // Montaj oynatıcı
+  useEffect(() => {
+    if (!asmPlaying) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const next = Math.min(1, asmRef.current + (now - last) / ASM_MS);
+      last = now;
+      asmRef.current = next;
+      setAsm(next);
+      if (next >= 1) {
+        setAsmPlaying(false);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [asmPlaying]);
   const SIN = Math.sin(tilt);
   const COS = Math.cos(tilt);
 
@@ -131,15 +167,26 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
   const cellH = cell.lengthMm;
   const layerPitch = prismatic ? cellH + PRISMATIC_SEPARATOR_MM : cellH;
 
+  // Montaj: aşama ilerlemeleri (montaj kapalıyken P = 1 → her şey yerinde)
+  const P = asm ?? 1;
+  const liftH = cellH * 1.1;
+  const cellStart = (index: number) =>
+    ASM.cells[0] + (index / Math.max(1, cellCount - 1)) * (ASM.cells[1] - ASM.cells[0] - 0.12);
+  const cellT = (index: number) => stage(P, cellStart(index), cellStart(index) + 0.12);
+  const eSlab = easeOut(stage(P, ASM.slab[0], ASM.slab[1]));
+  const eBms = easeOut(stage(P, ASM.bms[0], ASM.bms[1]));
+  const fadeBadges = stage(P, ASM.badges[0], ASM.badges[1]);
+
   // Hücre merkezleri (katman başına cols × rows; 2 katta üst katman kalan hücreler)
   const layers = result.layers;
-  const cells: { x: number; z: number; layer: number; group: number }[] = [];
+  const cells: { x: number; z: number; layer: number; group: number; index: number }[] = [];
   for (let layer = 0; layer < layers; layer++) {
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const index = layer * cols * rows + j * cols + i;
         if (index >= cellCount) continue;
         cells.push({
+          index,
           group: cellGroup(index, result.parallel),
           x:
             cell.form === "prismatic"
@@ -165,6 +212,10 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
     [W / 2, L / 2],
     [-W / 2, L / 2],
   ];
+  // Montajda hücreler yukarıdan iner, BMS önden gelir: görünüm kutusu sabit kalsın diye genişlet.
+  const extZ = asm !== null ? 40 : 0;
+  const extY = asm !== null ? liftH : 0;
+  const boundCorners = [...corners, [-W / 2, L / 2 + extZ], [W / 2, L / 2 + extZ]];
   const bleedX = prismatic ? 0 : r;
   const bleedY = prismatic ? 0 : r * SIN;
   const stackH = prismatic
@@ -174,8 +225,8 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const [cx, cz] of corners) {
-    for (const y of [0, stackH]) {
+  for (const [cx, cz] of boundCorners) {
+    for (const y of [0, stackH + extY]) {
       const p = project(cx, y, cz);
       minX = Math.min(minX, p.x - bleedX);
       maxX = Math.max(maxX, p.x + bleedX);
@@ -264,8 +315,15 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
       const sz = w * 1.5;
       const d = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
       const faded = selected !== null && selected !== g && selected !== g + 1;
+      const ls = ASM.links[0] + (g / Math.max(1, result.series)) * (ASM.links[1] - ASM.links[0] - 0.08);
+      const tl = stage(P, ls, ls + 0.08);
+      if (tl <= 0) continue;
       nodes.push(
-        <g key={`link-${g}`} opacity={faded ? 0.15 : onTop ? 1 : 0.65} pointerEvents="none">
+        <g
+          key={`link-${g}`}
+          opacity={(faded ? 0.15 : onTop ? 1 : 0.65) * tl}
+          pointerEvents="none"
+        >
           <path d={d} stroke="#0b1220" strokeWidth={w + 1} strokeLinecap="round" fill="none" />
           <path
             d={d}
@@ -304,13 +362,13 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
     /** Paket çıkış rozeti: B+ ilk grubun üst yüzü, B− son grubun serbest ucu. */
     const badge = (g: number, onTop: boolean, text: string, fill: string) => {
       const c = center(g);
-      if (!c) return null;
+      if (!c || fadeBadges <= 0) return null;
       const base = project(c.x, onTop ? yTop : yBottom, c.z);
       const lift = Math.max(r * 1.5, 12);
       const by = onTop ? base.y - lift : base.y + lift;
       const br = Math.max(r * 0.95, 6);
       return (
-        <g key={`badge-${text}`} pointerEvents="none">
+        <g key={`badge-${text}`} pointerEvents="none" opacity={fadeBadges}>
           <line x1={base.x} y1={base.y} x2={base.x} y2={by} stroke={fill} strokeWidth={1.2} />
           <circle cx={base.x} cy={by} r={br} fill={fill} stroke="#fff" strokeWidth={0.8} />
           <text
@@ -335,6 +393,70 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
     return <g>{nodes}</g>;
   };
 
+  /**
+   * BMS kartı (montajda): paketin ön yüzüne dik duran yeşil kart, çipli. Yüzler derinliğe göre
+   * sıralanır. `after` = kamera tarafındaysa hücrelerden sonra çizilir.
+   */
+  const bms = (() => {
+    if (asm === null || eBms <= 0) return null;
+    const x0 = -W * 0.4;
+    const x1 = W * 0.4;
+    const y0 = stackH * 0.16;
+    const y1 = stackH * 0.74;
+    const zIn = L / 2 + 2 + (1 - eBms) * 30;
+    const zOut = zIn + 3;
+    const quad = (pts4: [number, number, number][]) => pts4.map(([x, y, z]) => project(x, y, z));
+    const faces = [
+      { k: "out", q: quad([[x0, y0, zOut], [x1, y0, zOut], [x1, y1, zOut], [x0, y1, zOut]]), fill: "#166534" },
+      { k: "in", q: quad([[x0, y0, zIn], [x1, y0, zIn], [x1, y1, zIn], [x0, y1, zIn]]), fill: "#14532d" },
+      { k: "top", q: quad([[x0, y1, zIn], [x1, y1, zIn], [x1, y1, zOut], [x0, y1, zOut]]), fill: "#0f3d22" },
+      { k: "bot", q: quad([[x0, y0, zIn], [x1, y0, zIn], [x1, y0, zOut], [x0, y0, zOut]]), fill: "#0f3d22" },
+      { k: "l", q: quad([[x0, y0, zIn], [x0, y0, zOut], [x0, y1, zOut], [x0, y1, zIn]]), fill: "#0f3d22" },
+      { k: "r", q: quad([[x1, y0, zIn], [x1, y0, zOut], [x1, y1, zOut], [x1, y1, zIn]]), fill: "#0f3d22" },
+    ]
+      .map((f) => ({ ...f, d: f.q.reduce((a, p) => a + p.depth, 0) / 4 }))
+      .sort((a, b) => a.d - b.d);
+    const cw = (x1 - x0) / 7;
+    const chip = (i: number, row: number) => {
+      const cx0 = x0 + cw * (0.6 + i * 1.9);
+      const cy0 = y0 + (y1 - y0) * (0.2 + row * 0.38);
+      const ch = (y1 - y0) * 0.22;
+      return (
+        <polygon
+          key={`chip-${i}-${row}`}
+          points={pts(
+            quad([
+              [cx0, cy0, zOut + 0.2],
+              [cx0 + cw * 1.3, cy0, zOut + 0.2],
+              [cx0 + cw * 1.3, cy0 + ch, zOut + 0.2],
+              [cx0, cy0 + ch, zOut + 0.2],
+            ])
+          )}
+          fill="#111827"
+          stroke="#4ade80"
+          strokeWidth={0.3}
+        />
+      );
+    };
+    const node = (
+      <g key="bms" opacity={eBms} pointerEvents="none">
+        {faces.map((f) => (
+          <g key={f.k}>
+            <polygon points={pts(f.q)} fill={f.fill} stroke="#4ade80" strokeWidth={0.4} />
+            {f.k === "out" ? [0, 1].flatMap((row) => [0, 1, 2].map((i) => chip(i, row))) : null}
+          </g>
+        ))}
+      </g>
+    );
+    const depth = project(0, (y0 + y1) / 2, zOut).depth;
+    return { node, after: depth > 0 };
+  })();
+
+  /** Hücre belirme gecikmesi: sırayla "yağar" (en fazla ~0,7 sn). */
+  const popDelay = (index: number): React.CSSProperties => ({
+    animationDelay: `${Math.min(index, 70) * 10}ms`,
+  });
+
   const dim = (group: number) => (selected === null || selected === group ? 1 : 0.18);
 
   /** Hücre üstü etiket: seri grupta grup no, kutup modunda + / −. */
@@ -358,6 +480,20 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
       </text>
     );
   };
+
+  const placed = Math.round(
+    Array.from({ length: cellCount }, (_, i) => cellT(i)).filter((t) => t >= 1).length
+  );
+  const assemblyCaption =
+    P < ASM.slab[1]
+      ? `1/4 · ${hasHolder ? "Tutucu tabanı yerleştiriliyor" : "Yerleşim hazırlanıyor"}`
+      : P < ASM.cells[1]
+        ? `2/4 · Hücreler yerleşiyor (${placed}/${cellCount})`
+        : P < ASM.links[1]
+          ? `3/4 · Nikel şeritlerle seri bağlantı (${result.series} grup)`
+          : P < 1
+            ? "4/4 · BMS ve çıkış kabloları"
+            : `Tamamlandı · ${result.label}, ${cellCount} hücre`;
 
   const gradBody = `body-${chemistry}`;
   const wrapA = chemistry === "lifepo4" ? "#0f5f55" : "#1b3a80";
@@ -412,6 +548,32 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
       if (t < 1) cameraRaf.current = requestAnimationFrame(step);
     };
     cameraRaf.current = requestAnimationFrame(step);
+  }
+  function startAssembly() {
+    asmRef.current = 0;
+    setAsm(0);
+    setAsmPlaying(true);
+    applyCamera({ yaw, tilt: INITIAL_TILT });
+  }
+  function toggleAssembly() {
+    if (asmPlaying) {
+      setAsmPlaying(false);
+      return;
+    }
+    if (asmRef.current >= 1) {
+      asmRef.current = 0;
+      setAsm(0);
+    }
+    setAsmPlaying(true);
+  }
+  function stopAssembly() {
+    setAsmPlaying(false);
+    setAsm(null);
+  }
+  function scrubAssembly(v: number) {
+    setAsmPlaying(false);
+    asmRef.current = v;
+    setAsm(v);
   }
   function onKeyDown(e: React.KeyboardEvent<SVGSVGElement>) {
     if (e.key === "ArrowLeft") {
@@ -476,6 +638,43 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
             Akım animasyonu
           </button>
         </div>
+        <div role="group" aria-label="Montaj" className="flex gap-1">
+          {asm === null ? (
+            <button
+              type="button"
+              onClick={startAssembly}
+              className="inline-flex items-center gap-1.5 rounded-md bg-background px-2 py-1 text-xs ring-1 ring-border"
+            >
+              <Play className="size-3.5" aria-hidden />
+              Montaj
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={toggleAssembly}
+                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground ring-1 ring-border"
+              >
+                {asmPlaying ? (
+                  <Pause className="size-3.5" aria-hidden />
+                ) : P >= 1 ? (
+                  <RotateCcw className="size-3.5" aria-hidden />
+                ) : (
+                  <Play className="size-3.5" aria-hidden />
+                )}
+                {asmPlaying ? "Duraklat" : P >= 1 ? "Tekrar" : "Oynat"}
+              </button>
+              <button
+                type="button"
+                onClick={stopAssembly}
+                aria-label="Montajı kapat"
+                className="rounded-md bg-background px-1.5 py-1 ring-1 ring-border"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
         {onExpand ? (
           <button
             type="button"
@@ -503,6 +702,16 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
         onKeyDown={onKeyDown}
       >
         <style>{`
+          @keyframes pack-pop {
+            from { opacity: 0; transform: translateY(-16px) scale(0.82); }
+            to { opacity: 1; transform: none; }
+          }
+          .pack-cell {
+            animation: pack-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+            transform-box: fill-box;
+            transform-origin: center;
+          }
+          @media (prefers-reduced-motion: reduce) { .pack-cell { animation: none; } }
           @keyframes pack-flow { to { stroke-dashoffset: calc(var(--period) * -1); } }
           .pack-flow { animation: pack-flow 0.9s linear infinite; }
           @media (prefers-reduced-motion: reduce) { .pack-flow { animation: none; } }
@@ -542,13 +751,23 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
           opacity={0.16}
         />
 
-        {hasHolder ? renderSlab(slab, slab, "base", false) : null}
+        {bms && !bms.after ? bms.node : null}
+        {hasHolder && eSlab > 0 ? (
+          <g opacity={eSlab}>{renderSlab(slab - (1 - eSlab) * 18, slab, "base", false)}</g>
+        ) : null}
 
-        {sorted.map((c, i) => {
+        {/* Hücre tipi / tutucu değişince sahne yeniden kurulur ve hücreler sırayla belirir;
+            voltaj / kapasite değişince yalnızca yeni eklenen hücreler belirir (anahtar = hücre no). */}
+        <g key={`${cell.key}-${hasHolder}-${layers}`}>
+        {sorted.map((c) => {
+          const t = cellT(c.index);
+          if (asm !== null && t <= 0) return null;
+          const fade = Math.min(1, t * 4);
+          const lift = (1 - easeOut(t)) * liftH;
           if (cell.form === "prismatic") {
             const tx = cell.thicknessMm;
             const tz = cell.faceMm;
-            const y0 = c.layer * layerPitch;
+            const y0 = c.layer * layerPitch + lift;
             const y1 = y0 + cellH;
             const x0 = c.x - tx / 2;
             const x1 = c.x + tx / 2;
@@ -583,7 +802,13 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
             const colored = mode !== "material";
             const center = project(c.x, y1, c.z);
             return (
-              <g key={i} data-group={c.group} opacity={dim(c.group)}>
+              <g
+                key={c.index}
+                data-group={c.group}
+                opacity={dim(c.group) * fade}
+                className="pack-cell"
+                style={popDelay(c.index)}
+              >
                 {sides.map(({ side, next }) => (
                   <polygon
                     key={side}
@@ -620,7 +845,7 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
             );
           }
 
-          const base = project(c.x, slab + c.layer * cellH, c.z);
+          const base = project(c.x, slab + c.layer * cellH + lift, c.z);
           const topY = base.y - cellH * COS;
           const ry = r * SIN;
           const colored = mode !== "material";
@@ -655,7 +880,13 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
           };
 
           return (
-            <g key={i} data-group={c.group} opacity={dim(c.group)}>
+            <g
+                key={c.index}
+                data-group={c.group}
+                opacity={dim(c.group) * fade}
+                className="pack-cell"
+                style={popDelay(c.index)}
+              >
               <path
                 d={`M ${base.x - r} ${topY} L ${base.x - r} ${base.y} A ${r} ${ry} 0 0 0 ${base.x + r} ${base.y} L ${base.x + r} ${topY} Z`}
                 fill={colored ? color : `url(#${gradBody})`}
@@ -695,9 +926,25 @@ function PackScene({ result, holder, large, onExpand }: SceneProps) {
             </g>
           );
         })}
+        </g>
+        {bms?.after ? bms.node : null}
         {showLinks ? renderLinks() : null}
       </svg>
       <div className="mx-3 mb-3 rounded-lg bg-background/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground ring-1 ring-border">
+        {asm !== null ? (
+          <div className="mb-2 border-b pb-2">
+            <p className="font-medium text-foreground">{assemblyCaption}</p>
+            <input
+              type="range"
+              min={0}
+              max={1000}
+              value={Math.round(asm * 1000)}
+              onChange={(e) => scrubAssembly(Number(e.target.value) / 1000)}
+              aria-label="Montaj ilerlemesi"
+              className="mt-1.5 w-full cursor-pointer accent-[var(--primary)]"
+            />
+          </div>
+        ) : null}
         {mode === "polarity" ? (
           <>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-foreground">

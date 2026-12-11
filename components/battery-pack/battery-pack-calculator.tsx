@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { PackCellMap } from "@/components/battery-pack/pack-cell-map";
 import { Pack3DView } from "@/components/battery-pack/pack-3d-view";
 import {
   CELLS,
@@ -208,8 +209,7 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
   ];
   if (result.weightKg !== null) specs.push(["Ağırlık", `${tr(result.weightKg)} kg`]);
 
-  return (
-    <div>
+  const formTabs = (
       <div
         role="tablist"
         aria-label="Hücre formu"
@@ -238,7 +238,9 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
           </button>
         ))}
       </div>
-      <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-10">
+  );
+
+  const controls = (
         <div>
           <Section title="Hücre tipi">
             <div className="grid grid-cols-2 gap-2">
@@ -444,6 +446,13 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
             </p>
           )}
         </div>
+  );
+
+  return (
+    <div>
+      {formTabs}
+      <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-10">
+        {controls}
 
         <div className="min-w-0">
           <div className="flex items-baseline justify-between gap-4">
@@ -456,8 +465,27 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
           </div>
 
           <div className="mt-3 rounded-xl bg-accent/50 ring-1 ring-border">
-            <Pack3DView result={result} holder={packHolder} />
+            <Pack3DView
+              result={result}
+              holder={packHolder}
+              controls={
+                <>
+                  {formTabs}
+                  {controls}
+                </>
+              }
+            />
           </div>
+
+          <PackCellMap
+            result={result}
+            controls={
+              <>
+                {formTabs}
+                {controls}
+              </>
+            }
+          />
 
           <dl className="mt-4 divide-y text-sm">
             {specs.map(([k, v]) => (

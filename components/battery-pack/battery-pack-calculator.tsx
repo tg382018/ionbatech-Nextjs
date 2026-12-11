@@ -9,11 +9,12 @@ import {
   CHEMISTRY_SPEC,
   VOLTAGES,
   calcPack,
-  cellPitch,
   defaultGrid,
+  getCell,
   gridOptions,
   packAhOptions,
   type Layers,
+  type CellForm,
   type CellKey,
   type Chemistry,
   type HolderMode,
@@ -157,19 +158,35 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
   const [holder, setHolder] = useState<HolderMode>("holder");
   const [layers, setLayers] = useState<Layers>(1);
   const [gridPick, setGridPick] = useState<string | null>(null);
+  const [join, setJoin] = useState<"en" | "boy">("en");
 
+  const form = getCell(cell).form;
   const capacityOptions = packAhOptions(cell);
+  const packHolder: HolderMode = form === "prismatic" ? "none" : holder;
 
-  const base: PackInput = { voltage, packAh, cell, holder, layers };
+  const selectForm = (next: CellForm) => {
+    if (next === form) return;
+    const first = CELLS.find((c) => c.form === next);
+    if (!first) return;
+    setCell(first.key);
+    setPackAh(first.ah);
+    setGridPick(null);
+  };
+
+  const base: PackInput = { voltage, packAh, cell, holder: packHolder, layers };
   const baseResult = calcPack(base, settings);
   const options = gridOptions(baseResult.footprint);
   const [dc, dr] = defaultGrid(baseResult.footprint);
   // Seçili yerleşim mevcut hücre sayısına uymuyorsa dengeli yerleşime dön.
   const picked = options.find(([a, b]) => `${a}x${b}` === gridPick);
-  const grid = picked ?? ([dc, dr] as const);
+  const layout = picked ?? ([dc, dr] as const);
+  const grid =
+    form === "prismatic" && join === "boy"
+      ? ([layout[1], layout[0]] as const)
+      : layout;
   const input: PackInput = { ...base, grid };
   const result = calcPack(input, settings);
-  const pricing = calcPricing(result, holder, settings);
+  const pricing = calcPricing(result, packHolder, settings);
   const chem = CHEMISTRY_SPEC[result.chemistry];
   const tr = (n: number) => n.toLocaleString("tr-TR");
 
@@ -180,7 +197,9 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
     ["Enerji", `${tr(result.energyWh)} Wh`],
     [
       "Yerleşim",
-      `${result.gridCols} × ${result.gridRows} hücre${result.layers === 2 ? ", 2 kat" : ""}`,
+      form === "prismatic"
+        ? `${result.gridCols} × ${result.gridRows} hücre, ${join === "en" ? "enine" : "boyuna"}${result.layers === 2 ? ", 2 kat" : ""}`
+        : `${result.gridCols} × ${result.gridRows} hücre${result.layers === 2 ? ", 2 kat" : ""}`,
     ],
     [
       "Net ölçü",
@@ -191,11 +210,39 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
 
   return (
     <div>
+      <div
+        role="tablist"
+        aria-label="Hücre formu"
+        className="mb-6 grid max-w-sm grid-cols-2 rounded-lg border p-1"
+      >
+        {(
+          [
+            ["cylindrical", "Silindirik"],
+            ["prismatic", "Prizmatik"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={form === key}
+            onClick={() => selectForm(key)}
+            className={cn(
+              "rounded-md px-3 py-2 text-sm font-semibold transition-colors",
+              form === key
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-10">
         <div>
           <Section title="Hücre tipi">
             <div className="grid grid-cols-2 gap-2">
-              {CELLS.map((c) => (
+              {CELLS.filter((c) => c.form === form).map((c) => (
                 <Choice
                   key={c.key}
                   active={c.key === cell}
@@ -259,8 +306,7 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
               />
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Hücre kapasitesi sabit olduğu için paralel sayısı buna göre yukarı
-              yuvarlanır.
+              Seçenekler, seçilen hücrenin kapasitesi kadar artar.
             </p>
           </Section>
 
@@ -284,6 +330,59 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
             </div>
           </Section>
 
+          {form === "prismatic" ? (
+            <Section
+              title="Birleşim"
+              aside={
+                <span className="text-xs text-muted-foreground">
+                  {result.footprint} hücre / kat
+                </span>
+              }
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <Choice active={join === "en"} onClick={() => setJoin("en")}>
+                  <span className="block font-semibold">Yan yana enine</span>
+                  <span className="text-xs text-muted-foreground">
+                    İlk sayı en boyunca
+                  </span>
+                </Choice>
+                <Choice active={join === "boy"} onClick={() => setJoin("boy")}>
+                  <span className="block font-semibold">Yan yana boyuna</span>
+                  <span className="text-xs text-muted-foreground">
+                    İlk sayı boy boyunca
+                  </span>
+                </Choice>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {options.map(([a, b]) => {
+                  const oriented = join === "boy" ? ([b, a] as const) : ([a, b] as const);
+                  const r = calcPack({ ...base, grid: oriented }, settings);
+                  const key = `${a}x${b}`;
+                  const isDefault = a === dc && b === dr;
+                  const active = key === (gridPick ?? `${dc}x${dr}`);
+                  return (
+                    <Choice
+                      key={key}
+                      active={active}
+                      onClick={() => setGridPick(isDefault ? null : key)}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="font-semibold tabular-nums">
+                          {oriented[0]} × {oriented[1]}
+                        </span>
+                        {isDefault ? (
+                          <span className="text-[0.65rem] text-muted-foreground">dengeli</span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                        {tr(r.widthMm)} × {tr(r.lengthMm)} mm
+                      </span>
+                    </Choice>
+                  );
+                })}
+              </div>
+            </Section>
+          ) : (
           <Section
             title="Hücre yerleşimi"
             aside={
@@ -324,7 +423,9 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
               nikel şerit yönü yerleşime göre planlanır.
             </p>
           </Section>
+          )}
 
+          {form === "cylindrical" ? (
           <Section title="Pil tutucu">
             <div className="grid grid-cols-2 gap-2">
               <Choice active={holder === "holder"} onClick={() => setHolder("holder")}>
@@ -337,6 +438,11 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
               </Choice>
             </div>
           </Section>
+          ) : (
+            <p className="border-t pt-5 text-xs text-muted-foreground">
+              Hücreler arasında 1 mm separatör var. Boya BMS için 30 mm, yüksekliğe 20 mm eklenir.
+            </p>
+          )}
         </div>
 
         <div className="min-w-0">
@@ -350,11 +456,7 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
           </div>
 
           <div className="mt-3 rounded-xl bg-accent/50 ring-1 ring-border">
-            <Pack3DView
-              result={result}
-              holder={holder}
-              pitchMm={cellPitch(result.cell, holder, settings)}
-            />
+            <Pack3DView result={result} holder={packHolder} />
           </div>
 
           <dl className="mt-4 divide-y text-sm">
@@ -440,8 +542,9 @@ export function BatteryPackCalculator({ settings }: { settings: PackSettings }) 
           </div>
 
           <p className="mt-4 text-xs text-muted-foreground">
-            Değerler tipik hücre verisinden hesaplanır. Üretici veri sayfasından
-            doğrulayın.
+            {form === "prismatic"
+              ? "Prizmatik ölçü ve ağırlık katalog hücre verisinden hesaplanır."
+              : "Değerler tipik hücre verisinden hesaplanır. Üretici veri sayfasından doğrulayın."}
           </p>
         </div>
       </div>

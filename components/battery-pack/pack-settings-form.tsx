@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { savePackSettingsAction } from "@/app/admin/dashboard/hesaplayici/actions";
+import { getCell } from "@/lib/battery-pack/pack";
 import {
   CELL_KEYS,
   DEFAULT_PACK_SETTINGS,
@@ -270,11 +271,19 @@ export function PackSettingsForm({
       <div className="grid gap-5 lg:grid-cols-2">
         {CELL_KEYS.map((k) => {
           const c = s.cells[k];
+          const spec = getCell(k);
+          const prismatic = spec.form === "prismatic";
           return (
-            <Card key={k} title={`${k} hücre`}>
+            <Card key={k} title={prismatic ? `${spec.label} prizmatik` : `${k} hücre`}>
               <div className="space-y-5">
                 <div>
                   <h3 className="mb-2 text-sm font-semibold text-stone-800">Ölçü</h3>
+                  {prismatic && spec.form === "prismatic" ? (
+                    <p className="text-xs text-stone-500">
+                      Ölçü: {spec.thicknessMm} × {spec.faceMm} × {spec.lengthMm} mm.
+                      Tutucu aralığı bu hücrede kullanılmaz.
+                    </p>
+                  ) : (
                   <div className="grid gap-3 sm:grid-cols-3">
                     <Field label="Holder aralığı (mm)">
                       <NumField
@@ -283,6 +292,8 @@ export function PackSettingsForm({
                       />
                     </Field>
                   </div>
+                  )}
+                  {!prismatic ? (
                   <div className="mt-3">
                     <Toggle
                       checked={c.heightMm !== null}
@@ -311,6 +322,7 @@ export function PackSettingsForm({
                       </p>
                     )}
                   </div>
+                  ) : null}
                 </div>
 
                 <div>

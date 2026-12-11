@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { HolderMode, PackResult } from "@/lib/battery-pack/pack";
+import { PRISMATIC_SEPARATOR_MM, type HolderMode, type PackResult } from "@/lib/battery-pack/pack";
 
 /** Kamera eğimi (rad). Sabit; yalnızca yaw (yatay dönüş) kullanıcıdan gelir. */
 const TILT = 0.55;
@@ -18,12 +18,11 @@ const COLLAR_H = 7;
 type Props = {
   result: PackResult;
   holder: HolderMode;
-  pitchMm: number;
 };
 
 type P = { x: number; y: number };
 
-export function Pack3DView({ result, holder, pitchMm }: Props) {
+export function Pack3DView({ result, holder }: Props) {
   const [yaw, setYaw] = useState(INITIAL_YAW);
   const interacted = useRef(false);
   const drag = useRef<{ x: number; yaw: number } | null>(null);
@@ -31,6 +30,9 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
   const { cell, chemistry, cellCount } = result;
   const cols = result.gridCols;
   const rows = result.gridRows;
+  const pitchX = result.pitchXMm;
+  const pitchZ = result.pitchZMm;
+  const prismatic = cell.form === "prismatic";
 
   // Yavaş otomatik dönüş (kullanıcı dokunana kadar, hareket azaltma tercihine saygılı).
   useEffect(() => {
@@ -59,12 +61,19 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
     return { x: xr, y: zr * SIN - y * COS, depth: zr };
   };
 
-  const W = cols * pitchMm;
-  const L = rows * pitchMm;
-  const r = cell.diameterMm / 2;
-  const hasHolder = holder === "holder";
+  const W =
+    cell.form === "prismatic"
+      ? cols * cell.thicknessMm + Math.max(0, cols - 1) * PRISMATIC_SEPARATOR_MM
+      : cols * pitchX;
+  const L =
+    cell.form === "prismatic"
+      ? rows * cell.faceMm + Math.max(0, rows - 1) * PRISMATIC_SEPARATOR_MM
+      : rows * pitchZ;
+  const r = cell.form === "cylindrical" ? cell.diameterMm / 2 : 0;
+  const hasHolder = holder === "holder" && cell.form === "cylindrical";
   const slab = hasHolder ? 2.5 : 0;
   const cellH = cell.lengthMm;
+  const layerPitch = prismatic ? cellH + PRISMATIC_SEPARATOR_MM : cellH;
 
   // Hücre merkezleri (katman başına cols × rows; 2 katta üst katman kalan hücreler)
   const layers = result.layers;
@@ -74,8 +83,14 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
       for (let i = 0; i < cols; i++) {
         if (layer * cols * rows + j * cols + i >= cellCount) continue;
         cells.push({
-          x: (i + 0.5) * pitchMm - W / 2,
-          z: (j + 0.5) * pitchMm - L / 2,
+          x:
+            cell.form === "prismatic"
+              ? i * (cell.thicknessMm + PRISMATIC_SEPARATOR_MM) + cell.thicknessMm / 2 - W / 2
+              : (i + 0.5) * pitchX - W / 2,
+          z:
+            cell.form === "prismatic"
+              ? j * (cell.faceMm + PRISMATIC_SEPARATOR_MM) + cell.faceMm / 2 - L / 2
+              : (j + 0.5) * pitchZ - L / 2,
           layer,
         });
       }
@@ -92,17 +107,22 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
     [W / 2, L / 2],
     [-W / 2, L / 2],
   ];
+  const bleedX = prismatic ? 0 : r;
+  const bleedY = prismatic ? 0 : r * SIN;
+  const stackH = prismatic
+    ? layers * cellH + Math.max(0, layers - 1) * PRISMATIC_SEPARATOR_MM
+    : layers * cellH + slab;
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
   for (const [cx, cz] of corners) {
-    for (const y of [0, layers * cellH + slab]) {
+    for (const y of [0, stackH]) {
       const p = project(cx, y, cz);
-      minX = Math.min(minX, p.x - r);
-      maxX = Math.max(maxX, p.x + r);
-      minY = Math.min(minY, p.y - r * SIN);
-      maxY = Math.max(maxY, p.y + r * SIN);
+      minX = Math.min(minX, p.x - bleedX);
+      maxX = Math.max(maxX, p.x + bleedX);
+      minY = Math.min(minY, p.y - bleedY);
+      maxY = Math.max(maxY, p.y + bleedY);
     }
   }
   const pad = Math.max(maxX - minX, maxY - minY) * 0.06 + 4;
@@ -214,13 +234,74 @@ export function Pack3DView({ result, holder, pitchMm }: Props) {
         {hasHolder ? renderSlab(slab, slab, "base", false) : null}
 
         {sorted.map((c, i) => {
+          if (cell.form === "prismatic") {
+            const tx = cell.thicknessMm;
+            const tz = cell.faceMm;
+            const y0 = c.layer * layerPitch;
+            const y1 = y0 + cellH;
+            const x0 = c.x - tx / 2;
+            const x1 = c.x + tx / 2;
+            const z0 = c.z - tz / 2;
+            const z1 = c.z + tz / 2;
+            const top = [
+              project(x0, y1, z0),
+              project(x1, y1, z0),
+              project(x1, y1, z1),
+              project(x0, y1, z1),
+            ];
+            const bottom = [
+              project(x0, y0, z0),
+              project(x1, y0, z0),
+              project(x1, y0, z1),
+              project(x0, y0, z1),
+            ];
+            const sideFill = [wrapA, wrapB, wrapA, "#0b1220"];
+            const sides = [0, 1, 2, 3]
+              .map((side) => {
+                const next = (side + 1) % 4;
+                const depth =
+                  (top[side].depth +
+                    top[next].depth +
+                    bottom[side].depth +
+                    bottom[next].depth) /
+                  4;
+                return { side, next, depth };
+              })
+              .sort((a, b) => a.depth - b.depth);
+            return (
+              <g key={i}>
+                {sides.map(({ side, next }) => (
+                  <polygon
+                    key={side}
+                    points={pts([top[side], top[next], bottom[next], bottom[side]])}
+                    fill={sideFill[side]}
+                    stroke="#0b1220"
+                    strokeWidth={0.4}
+                  />
+                ))}
+                <polygon points={pts(top)} fill={wrapB} stroke="#e2e8f0" strokeWidth={0.45} />
+                <polygon
+                  points={pts([
+                    project(c.x - tx * 0.18, y1, c.z - tz * 0.12),
+                    project(c.x + tx * 0.18, y1, c.z - tz * 0.12),
+                    project(c.x + tx * 0.18, y1, c.z + tz * 0.12),
+                    project(c.x - tx * 0.18, y1, c.z + tz * 0.12),
+                  ])}
+                  fill="#f8fafc"
+                  stroke="#94a3b8"
+                  strokeWidth={0.3}
+                />
+              </g>
+            );
+          }
+
           const base = project(c.x, slab + c.layer * cellH, c.z);
           const topY = base.y - cellH * COS;
           const ry = r * SIN;
 
           /** Hücreye oturan yaka (collar): gövde + halka şeklinde üst yüz. */
           const collar = (yBottom: number, key: string) => {
-            const rc = Math.min(pitchMm / 2 - 0.15, r + 2.2);
+            const rc = Math.min(pitchX / 2 - 0.15, r + 2.2);
             const rcy = rc * SIN;
             const yb = base.y - (yBottom - slab) * COS;
             const yt = yb - COLLAR_H * COS;

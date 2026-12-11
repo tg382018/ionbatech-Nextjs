@@ -6,8 +6,15 @@
  * Bu dosya saf veri ve doğrulama içerir; hem sunucuda hem istemcide kullanılır.
  */
 
-export type CellKey = "18650" | "21700" | "32700" | "32140";
-export const CELL_KEYS: readonly CellKey[] = ["18650", "21700", "32700", "32140"];
+export type CellKey = "18650" | "21700" | "32700" | "32140" | "gf100" | "eve105";
+export const CELL_KEYS: readonly CellKey[] = [
+  "18650",
+  "21700",
+  "32700",
+  "32140",
+  "gf100",
+  "eve105",
+];
 
 /** Reçetedeki doğrusal maliyet kalemi: sabit + hücre başı × adet (USD). */
 export type RecipeLine = {
@@ -124,6 +131,14 @@ export const DEFAULT_PACK_SETTINGS: PackSettings = {
         commission: 0.15,
         overheadIncludesFire: true,
       },
+    },
+    // Prizmatik hücreler tutucu aralığı kullanmaz. Ağırlık hücre katalog değeridir.
+    gf100: { holderPitchMm: 50, heightMm: null, weight: { perCellG: 2300, baseG: 600 }, price: null },
+    eve105: {
+      holderPitchMm: 38.4,
+      heightMm: null,
+      weight: { perCellG: 1980, baseG: 600 },
+      price: null,
     },
   },
 };

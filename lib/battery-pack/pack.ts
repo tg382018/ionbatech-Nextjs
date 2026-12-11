@@ -15,6 +15,7 @@ import { storeBaseUrl } from "@/lib/constants";
 
 export type { CellKey } from "@/lib/battery-pack/settings";
 export type Chemistry = "li-ion" | "lifepo4";
+export type CellForm = "cylindrical" | "prismatic";
 export type HolderMode = "holder" | "none";
 export type Layers = 1 | 2;
 
@@ -23,21 +24,35 @@ export type TargetVoltage = (typeof VOLTAGES)[number];
 
 const MAX_PACK_AH = 120;
 
-export type CellSpec = {
+type CellSpecBase = {
   key: CellKey;
   label: string;
   chemistry: Chemistry;
   /** Hücre kapasitesi (Ah) — sabit. */
   ah: number;
-  /** Hücre çapı (mm). */
-  diameterMm: number;
-  /** Hücre boyu (mm). */
+  /** Silindirikte boy, prizmatikte yükseklik (mm). */
   lengthMm: number;
   /** Tutucu eklediği toplam yükseklik (mm) — ayarlarda yükseklik yoksa kullanılır. */
   holderExtraHeightMm: number;
   /** Mağaza kategori adresi (hücre). */
   storeHref: string;
 };
+
+export type CellSpec = CellSpecBase &
+  (
+    | {
+        form: "cylindrical";
+        /** Hücre çapı (mm). */
+        diameterMm: number;
+      }
+    | {
+        form: "prismatic";
+        /** İstif yönündeki kalınlık (mm). */
+        thicknessMm: number;
+        /** Geniş yüz (mm). */
+        faceMm: number;
+      }
+  );
 
 export const CHEMISTRY_SPEC: Record<
   Chemistry,
@@ -52,6 +67,7 @@ export const CELLS: readonly CellSpec[] = [
     key: "18650",
     label: "18650",
     chemistry: "li-ion",
+    form: "cylindrical",
     ah: 3,
     diameterMm: 18.4,
     lengthMm: 65,
@@ -62,6 +78,7 @@ export const CELLS: readonly CellSpec[] = [
     key: "21700",
     label: "21700",
     chemistry: "li-ion",
+    form: "cylindrical",
     ah: 5,
     diameterMm: 21.2,
     lengthMm: 70.5,
@@ -72,6 +89,7 @@ export const CELLS: readonly CellSpec[] = [
     key: "32700",
     label: "32700",
     chemistry: "lifepo4",
+    form: "cylindrical",
     ah: 6,
     diameterMm: 32.5,
     lengthMm: 70.5,
@@ -82,11 +100,36 @@ export const CELLS: readonly CellSpec[] = [
     key: "32140",
     label: "32140",
     chemistry: "lifepo4",
+    form: "cylindrical",
     ah: 15,
     diameterMm: 32.5,
     lengthMm: 140.5,
     holderExtraHeightMm: 3,
     storeHref: `${storeBaseUrl}/lifepo4-piller`,
+  },
+  {
+    key: "gf100",
+    label: "Ganfeng 100",
+    form: "prismatic",
+    chemistry: "lifepo4",
+    ah: 100,
+    thicknessMm: 48,
+    faceMm: 173.9,
+    lengthMm: 132.2,
+    holderExtraHeightMm: 0,
+    storeHref: "https://hdapower.com/urun/ganfeng-3-2v-100-ah/",
+  },
+  {
+    key: "eve105",
+    label: "EVE 105",
+    form: "prismatic",
+    chemistry: "lifepo4",
+    ah: 105,
+    thicknessMm: 36.35,
+    faceMm: 130.3,
+    lengthMm: 200.5,
+    holderExtraHeightMm: 0,
+    storeHref: "https://hdapower.com/urun/eve-3-2v-105-ah-lifepo4/",
   },
 ];
 
@@ -96,10 +139,11 @@ export function getCell(key: CellKey): CellSpec {
 
 /** Paket kapasitesi, seçilen hücrenin Ah değeri kadar artar. */
 export function packAhOptions(key: CellKey): number[] {
-  const cellAh = getCell(key).ah;
+  const cell = getCell(key);
+  const maxAh = cell.form === "prismatic" ? cell.ah * 8 : MAX_PACK_AH;
   return Array.from(
-    { length: Math.floor(MAX_PACK_AH / cellAh) },
-    (_, index) => (index + 1) * cellAh
+    { length: Math.floor(maxAh / cell.ah) },
+    (_, index) => (index + 1) * cell.ah
   );
 }
 
@@ -111,6 +155,12 @@ const SERIES_TABLE: Record<Chemistry, Record<TargetVoltage, number>> = {
 
 /** Çıplak hücre dizilimi için hücreler arası pay (yalıtım / makaron), mm. */
 const HOLDERLESS_GAP_MM = 0.6;
+/** Prizmatik hücreler arasındaki separatör (mm). */
+export const PRISMATIC_SEPARATOR_MM = 1;
+/** Prizmatik paketin yüksekliğine eklenen pay (kapak / bara), mm. */
+const PRISMATIC_HEIGHT_EXTRA_MM = 20;
+/** Prizmatik paketin önüne eklenen pay (BMS), mm. Boy ölçüsüne eklenir. */
+const PRISMATIC_FRONT_EXTRA_MM = 30;
 /** Nikel şerit kalınlığı (mm) — iki uçta. */
 const NICKEL_MM = 0.15;
 /** Çıplak paket için yalıtım/makaron payı (toplam, mm). */
@@ -118,15 +168,23 @@ const WRAP_MM = 1;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Hücre başına adım (mm): tutuculuda tutucu pitch'i, tutucusuzda çap + pay. */
-export function cellPitch(
+/** Yerleşim adımı (mm). Prizmatikte X kalınlık, Z geniş yüz yönüdür. */
+export function cellFootprint(
   cell: CellSpec,
   holder: HolderMode,
   settings: PackSettings = DEFAULT_PACK_SETTINGS
-): number {
-  return holder === "holder"
-    ? settings.cells[cell.key].holderPitchMm
-    : cell.diameterMm + HOLDERLESS_GAP_MM;
+): { pitchX: number; pitchZ: number } {
+  if (cell.form === "prismatic") {
+    return {
+      pitchX: cell.thicknessMm + PRISMATIC_SEPARATOR_MM,
+      pitchZ: cell.faceMm + PRISMATIC_SEPARATOR_MM,
+    };
+  }
+  const pitch =
+    holder === "holder"
+      ? settings.cells[cell.key].holderPitchMm
+      : cell.diameterMm + HOLDERLESS_GAP_MM;
+  return { pitchX: pitch, pitchZ: pitch };
 }
 
 export type PackInput = {
@@ -183,6 +241,9 @@ export type PackResult = {
   /** Fiziksel yerleşim: sütun × satır (tek katman). */
   gridCols: number;
   gridRows: number;
+  /** Hücre merkezleri arasındaki adım (mm). */
+  pitchXMm: number;
+  pitchZMm: number;
   /** Hedef Ah tam karşılanmadıysa açıklama. */
   note: string | null;
 };
@@ -206,15 +267,26 @@ export function calcPack(
     input.grid && input.grid[0] * input.grid[1] === footprint
       ? input.grid
       : defaultGrid(footprint);
-  const pitch = cellPitch(cell, input.holder, settings);
-  const holder = input.holder === "holder";
+  const { pitchX, pitchZ } = cellFootprint(cell, input.holder, settings);
+  const holder = cell.form === "cylindrical" && input.holder === "holder";
 
-  const widthMm = round1(gridCols * pitch + (holder ? settings.extraWidthMm : WRAP_MM));
-  const lengthMm = round1(gridRows * pitch + (holder ? 0 : WRAP_MM));
+  const between = (count: number) => Math.max(0, count - 1) * PRISMATIC_SEPARATOR_MM;
+  const widthMm = round1(
+    cell.form === "prismatic"
+      ? gridCols * cell.thicknessMm + between(gridCols)
+      : gridCols * pitchX + (holder ? settings.extraWidthMm : WRAP_MM)
+  );
+  const lengthMm = round1(
+    cell.form === "prismatic"
+      ? gridRows * cell.faceMm + between(gridRows) + PRISMATIC_FRONT_EXTRA_MM
+      : gridRows * pitchZ + (holder ? 0 : WRAP_MM)
+  );
   const heightMm = round1(
-    holder && cs.heightMm
-      ? cs.heightMm[layers - 1]
-      : layers * (cell.lengthMm + (holder ? cell.holderExtraHeightMm : NICKEL_MM * 2))
+    cell.form === "prismatic"
+      ? layers * cell.lengthMm + between(layers) + PRISMATIC_HEIGHT_EXTRA_MM
+      : holder && cs.heightMm
+        ? cs.heightMm[layers - 1]
+        : layers * (cell.lengthMm + (holder ? cell.holderExtraHeightMm : NICKEL_MM * 2))
   );
 
   return {
@@ -238,6 +310,8 @@ export function calcPack(
       : null,
     gridCols,
     gridRows,
+    pitchXMm: pitchX,
+    pitchZMm: pitchZ,
     note:
       actualAh !== input.packAh
         ? `Hedef ${input.packAh} Ah: ${cell.ah} Ah hücrelerle en yakın üst değer ${parallel} paralel = ${actualAh} Ah.`

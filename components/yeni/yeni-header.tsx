@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -30,9 +31,17 @@ export function YeniHeader() {
       >
         <Link
           href="/yeni"
-          className="pointer-events-auto font-[family-name:var(--font-yeni-serif)] text-2xl leading-none tracking-tight"
+          className="group pointer-events-auto relative block h-[clamp(1.75rem,3.4vw,2.25rem)] aspect-[1263/240] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
-          {brandName}
+          {/* Eski logonun koyu zemin sürümü (aynı simge ve harfler; gri yazı açık tona çekildi). */}
+          <Image
+            src="/logo-yeni.webp"
+            alt={brandName}
+            fill
+            priority
+            sizes="(max-width: 640px) 150px, 190px"
+            className="object-contain object-left drop-shadow-[0_0_14px_rgba(110,200,40,0.28)] transition-[filter] duration-500 group-hover:drop-shadow-[0_0_20px_rgba(130,220,60,0.5)]"
+          />
         </Link>
         <nav aria-label="Ana gezinme" className="pointer-events-auto flex items-center gap-1 text-sm">
           <a href="#gun" className={navLink}>Enerji günü</a>

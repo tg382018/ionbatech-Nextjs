@@ -47,7 +47,7 @@ export function SolutionsReel() {
           {solutionsSection.items.map((item) => (
             <article
               key={item.title}
-              className="flex h-[min(66svh,38rem)] w-[min(86vw,60rem)] shrink-0 flex-col overflow-hidden rounded-2xl bg-[#0e1430] md:flex-row"
+              className="yn-card group flex h-[min(66svh,38rem)] w-[min(86vw,60rem)] shrink-0 flex-col overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#111a3d] to-[#0b1130] md:flex-row"
             >
               <div className="relative h-[38%] shrink-0 md:h-auto md:w-[52%]">
                 <Image
@@ -55,7 +55,7 @@ export function SolutionsReel() {
                   alt={item.imageAlt}
                   fill
                   sizes="(min-width: 768px) 32rem, 86vw"
-                  className="object-cover saturate-[0.85]"
+                  className="object-cover saturate-[0.85] transition-transform duration-[1.4s] ease-out group-hover:scale-[1.06]"
                 />
                 <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0e1430] via-transparent to-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-[#0e1430]" />
               </div>
@@ -69,7 +69,7 @@ export function SolutionsReel() {
                 </ul>
                 <a
                   href={item.href}
-                  className="mt-1 inline-flex w-fit rounded-full border border-white/35 px-5 py-2 text-sm font-medium transition-colors hover:bg-white hover:text-[#0c1230] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="mt-1 inline-flex w-fit rounded-full border border-white/35 bg-white/[0.04] px-5 py-2 backdrop-blur-sm text-sm font-medium transition-colors hover:bg-white hover:text-[#0c1230] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   Mağazada incele
                 </a>

@@ -1,26 +1,48 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import { brandName, contactHref, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
 
-/** Sabit üst çubuk; sayfa boyunca koyu zemin üzerinde beyaz metin. */
+const navLink =
+  "hidden rounded-full px-3 py-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white md:inline";
+
+/** Sabit üst çubuk; kaydırınca cam efektli kapsüle dönüşür. */
 export function YeniHeader() {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
-      <div className="flex items-center justify-between px-[clamp(1.25rem,6vw,6rem)] py-5 text-white">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-[clamp(0.75rem,3vw,2.5rem)] pt-3">
+      <div
+        className={`mx-auto flex items-center justify-between rounded-full px-[clamp(0.9rem,2.4vw,1.6rem)] py-2.5 text-white transition-[background-color,border-color,box-shadow,backdrop-filter] duration-500 ${
+          scrolled
+            ? "border border-white/12 bg-[#0a1030]/45 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)] backdrop-blur-xl backdrop-saturate-150"
+            : "border border-transparent bg-transparent"
+        }`}
+      >
         <Link
           href="/yeni"
           className="pointer-events-auto font-[family-name:var(--font-yeni-serif)] text-2xl leading-none tracking-tight"
         >
           {brandName}
         </Link>
-        <nav aria-label="Ana gezinme" className="pointer-events-auto flex items-center gap-5 text-sm sm:gap-7">
-          <a href="#cozumler" className="hidden hover:underline underline-offset-4 md:inline">Çözümler</a>
-          <Link href={solarCalculatorHref} className="hidden hover:underline underline-offset-4 md:inline">Hesaplayıcı</Link>
-          <Link href="/blog" className="hidden hover:underline underline-offset-4 md:inline">Blog</Link>
-          <a href={storeBaseUrl} className="hidden hover:underline underline-offset-4 md:inline">Mağaza</a>
+        <nav aria-label="Ana gezinme" className="pointer-events-auto flex items-center gap-1 text-sm">
+          <a href="#gun" className={navLink}>Enerji günü</a>
+          <a href="#uretim" className={navLink}>Üretim</a>
+          <a href="#cozumler" className={navLink}>Çözümler</a>
+          <Link href={solarCalculatorHref} className={navLink}>Hesaplayıcı</Link>
+          <a href={storeBaseUrl} className={navLink}>Mağaza</a>
           <a
             href={contactHref}
-            className="rounded-full border border-white px-4 py-1.5 font-medium transition-colors hover:bg-white hover:text-black"
+            className="ml-2 rounded-full bg-white px-4 py-1.5 font-semibold text-[#0c1230] transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             Teklif al
           </a>

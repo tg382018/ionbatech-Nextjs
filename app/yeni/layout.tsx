@@ -19,5 +19,5 @@ export const metadata: Metadata = {
 };
 
 export default function YeniLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${display.variable} bg-[#060a1c] text-white [overflow-x:clip]`}>{children}</div>;
+  return <div className={`${display.variable} relative bg-[#060a1c] text-white [overflow-x:clip]`}>{children}</div>;
 }

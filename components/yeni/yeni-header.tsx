@@ -178,7 +178,7 @@ export function YeniHeader() {
               fill
               priority
               sizes="(max-width: 640px) 150px, 190px"
-              className="object-contain object-left drop-shadow-[0_0_14px_rgba(110,200,40,0.28)] transition-[filter] duration-500 group-hover:drop-shadow-[0_0_20px_rgba(130,220,60,0.5)]"
+              className="object-contain object-left "
             />
           </Link>
 
@@ -231,13 +231,9 @@ export function YeniHeader() {
           <div className="flex items-center gap-2">
             <a
               href={contactHref}
-              className="group relative hidden overflow-hidden rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#0c1230] transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
+              className="hidden rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#0c1230] transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
             >
-              <span className="relative z-10">Teklif al</span>
-              <span
-                aria-hidden
-                className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#b6f26a]/60 to-transparent transition-transform duration-700 group-hover:translate-x-full"
-              />
+              Teklif al
             </a>
 
             {/* Mobil menü düğmesi */}
@@ -268,7 +264,7 @@ export function YeniHeader() {
           <motion.span
             aria-hidden
             style={{ scaleX: progress }}
-            className={`absolute inset-x-4 bottom-0 h-px origin-left bg-gradient-to-r from-[#7ed321] via-[#ffd27a] to-[#ff8aa8] transition-opacity duration-500 ${solid ? "opacity-90" : "opacity-0"}`}
+            className={`absolute inset-x-4 bottom-0 h-px origin-left bg-white/70 transition-opacity duration-500 ${solid ? "opacity-90" : "opacity-0"}`}
           />
         </div>
 
@@ -296,7 +292,7 @@ export function YeniHeader() {
                           href={s.href}
                           className="group flex h-full gap-3 rounded-2xl p-3 transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-white"
                         >
-                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/8 text-[#b6f26a] ring-1 ring-white/10 transition-colors group-hover:bg-[#b6f26a]/15">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/8 text-white/85 ring-1 ring-white/10">
                             <Icon className="size-5" aria-hidden />
                           </span>
                           <span className="min-w-0">
@@ -314,7 +310,7 @@ export function YeniHeader() {
                 <div className="flex flex-col gap-3">
                   <Link
                     href={solarCalculatorHref}
-                    className="group relative flex-1 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2a2a66] via-[#3a2f6e] to-[#c4527a] p-5 focus-visible:outline-2 focus-visible:outline-white"
+                    className="group relative flex-1 overflow-hidden rounded-2xl bg-[#1a2150] p-5 focus-visible:outline-2 focus-visible:outline-white"
                   >
                     <Calculator className="size-6 text-white/90" aria-hidden />
                     <p className="mt-3 font-[family-name:var(--font-yeni-serif)] text-2xl leading-tight">Tüketimini hesapla</p>
@@ -327,7 +323,7 @@ export function YeniHeader() {
                     href="/blog"
                     className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
                   >
-                    <Newspaper className="size-5 text-[#ffd27a]" aria-hidden />
+                    <Newspaper className="size-5 text-white/80" aria-hidden />
                     <span className="text-sm font-semibold">Teknik yazılar</span>
                     <ArrowUpRight className="ml-auto size-4 opacity-50 transition-opacity group-hover:opacity-100" aria-hidden />
                   </Link>
@@ -389,7 +385,7 @@ export function YeniHeader() {
                                         href={s.href}
                                         className="flex items-center gap-3 rounded-xl py-2.5 pl-6 pr-3 text-sm text-white/70 transition-colors hover:bg-white/8 hover:text-white"
                                       >
-                                        <Icon className="size-4 text-[#b6f26a]" aria-hidden />
+                                        <Icon className="size-4 text-white/70" aria-hidden />
                                         {s.title}
                                       </a>
                                     </li>

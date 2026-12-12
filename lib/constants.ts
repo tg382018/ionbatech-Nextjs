@@ -139,8 +139,8 @@ export const solutionsSection = {
       ] as const,
       href: `${storeBaseUrl}/bataryalar`,
       imageSrc:
-        "https://images.unsplash.com/photo-1620714223084-8fcacc6dfd8d?auto=format&fit=crop&w=1400&q=80",
-      imageAlt: "Yenilenebilir enerji ve depolama altyapısı",
+        "https://images.unsplash.com/photo-1780445392417-68b9dccc45f2?auto=format&fit=crop&w=1400&q=80",
+      imageAlt: "Duvara monte hibrit inverter ve lityum batarya depolama sistemi",
     },
     {
       iconKey: "battery" as const,
@@ -155,8 +155,8 @@ export const solutionsSection = {
       ] as const,
       href: `${storeBaseUrl}/lityum-bataryalar`,
       imageSrc:
-        "https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=1200&q=80",
-      imageAlt: "Enerji depolama ve güç ekipmanları",
+        "https://images.unsplash.com/photo-1670322196746-e8c6ea72ab90?auto=format&fit=crop&w=1200&q=80",
+      imageAlt: "Üstten görünümlü lityum batarya hücreleri",
     },
     {
       iconKey: "solar" as const,
@@ -171,8 +171,8 @@ export const solutionsSection = {
       ] as const,
       href: `${storeBaseUrl}/solar-paket-sistemler`,
       imageSrc:
-        "https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1200&q=80",
-      imageAlt: "Güneş panelleri",
+        "https://images.unsplash.com/photo-1497435334941-8c899ee9e8e9?auto=format&fit=crop&w=1200&q=80",
+      imageAlt: "Havadan görünüm güneş enerjisi santrali",
     },
     {
       iconKey: "inverter" as const,
@@ -187,8 +187,8 @@ export const solutionsSection = {
       ] as const,
       href: `${storeBaseUrl}/inverterler`,
       imageSrc:
-        "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80",
-      imageAlt: "Güç elektroniği bileşenleri",
+        "https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?auto=format&fit=crop&w=1200&q=80",
+      imageAlt: "Gün batımında enerji iletim hatları",
     },
     {
       iconKey: "irrigation" as const,
@@ -203,8 +203,8 @@ export const solutionsSection = {
       ] as const,
       href: `${storeBaseUrl}/tarimsal-sulama-sistemleri`,
       imageSrc:
-        "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=1200&q=80",
-      imageAlt: "Tarımsal sulama ve sera",
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80",
+      imageAlt: "Gün doğumunda tarım arazisi",
     },
     {
       iconKey: "ev" as const,
@@ -219,8 +219,8 @@ export const solutionsSection = {
       ] as const,
       href: `${storeBaseUrl}/elektrikli-arac-sarj-istasyonlari`,
       imageSrc:
-        "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=1200&q=80",
-      imageAlt: "Elektrikli araç şarj noktası",
+        "https://images.unsplash.com/photo-1751553513025-424934387e75?auto=format&fit=crop&w=1200&q=80",
+      imageAlt: "Şarj istasyonuna bağlı elektrikli araç",
     },
   ],
 } as const;

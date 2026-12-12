@@ -92,7 +92,7 @@ export function StepAppliances({
   const canCalculate = totalCount > 0;
 
   return (
-    <div className="min-h-[calc(100dvh-5.5rem)] bg-zinc-50 px-4 py-6 sm:px-6 sm:py-10">
+    <div className="min-h-[calc(100dvh-5.5rem)] bg-transparent px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6 sm:mb-8">
           <p className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">
@@ -110,7 +110,7 @@ export function StepAppliances({
           {/* Catalog */}
           <div
             className={cn(
-              "flex max-h-[min(70dvh,560px)] flex-col rounded-2xl border-2 border-sky-200/80 bg-white p-4 shadow-sm sm:p-5",
+              "flex max-h-[min(70dvh,560px)] flex-col rounded-2xl border-2 border-white/12 bg-white/[0.05] backdrop-blur-sm p-4 shadow-sm sm:p-5",
               "dark:border-sky-800/50"
             )}
           >
@@ -141,15 +141,15 @@ export function StepAppliances({
                   <li
                     key={a.id}
                     className={cn(
-                      "rounded-xl border bg-white transition-shadow",
+                      "rounded-xl border bg-white/[0.04] transition-shadow",
                       expanded
                         ? "border-primary ring-2 ring-primary/20"
-                        : "border-zinc-200 hover:border-zinc-300"
+                        : "border-white/15 hover:border-white/30"
                     )}
                   >
                     <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-zinc-900">{a.name}</p>
+                        <p className="font-semibold text-foreground">{a.name}</p>
                         <p className="text-muted-foreground text-sm">
                           {a.watts} W
                         </p>
@@ -167,7 +167,7 @@ export function StepAppliances({
                       ) : null}
                     </div>
                     {expanded ? (
-                      <div className="space-y-4 border-t border-zinc-100 bg-zinc-50/80 px-3 py-4 sm:px-4">
+                      <div className="space-y-4 border-t border-white/10 bg-white/[0.04] px-3 py-4 sm:px-4">
                         <div className="grid gap-4 sm:grid-cols-2">
                           <div>
                             <Label htmlFor={`qty-${a.id}`}>Adet</Label>
@@ -306,8 +306,8 @@ export function StepAppliances({
           {/* Selected */}
           <div
             className={cn(
-              "flex max-h-[min(70dvh,560px)] flex-col rounded-2xl border-2 border-primary/40 bg-emerald-50/40 shadow-sm",
-              "dark:bg-emerald-950/20"
+              "flex max-h-[min(70dvh,560px)] flex-col rounded-2xl border-2 border-primary/40 bg-primary/[0.07] shadow-sm",
+              ""
             )}
           >
             <div className="flex items-center justify-between gap-3 rounded-t-2xl border-b border-primary/15 bg-primary/10 px-4 py-3 sm:px-5">
@@ -316,7 +316,7 @@ export function StepAppliances({
                   className="text-primary size-5 shrink-0"
                   aria-hidden
                 />
-                <span className="font-semibold text-zinc-900">
+                <span className="font-semibold text-foreground">
                   Seçilen Cihazlar
                 </span>
                 <span className="bg-primary text-primary-foreground inline-flex size-7 items-center justify-center rounded-full text-xs font-bold">
@@ -327,7 +327,7 @@ export function StepAppliances({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="shrink-0 text-zinc-600"
+                className="shrink-0 text-muted-foreground"
                 disabled={totalCount === 0}
                 onClick={onClear}
               >
@@ -364,10 +364,10 @@ export function StepAppliances({
                     return (
                       <li
                         key={line.key}
-                        className="flex items-start gap-3 rounded-xl border border-primary/20 bg-white p-3 shadow-sm"
+                        className="flex items-start gap-3 rounded-xl border border-primary/25 bg-white/[0.05] p-3 shadow-sm"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium text-zinc-900">
+                          <p className="font-medium text-foreground">
                             {app.name}
                           </p>
                           <p className="text-muted-foreground text-xs">
@@ -383,7 +383,7 @@ export function StepAppliances({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          className="shrink-0 text-zinc-500 hover:text-destructive"
+                          className="shrink-0 text-muted-foreground hover:text-destructive"
                           onClick={() => onRemove(line.key)}
                           aria-label="Kaldır"
                         >
@@ -402,7 +402,7 @@ export function StepAppliances({
           <Button
             type="button"
             variant="outline"
-            className="rounded-full border-zinc-200"
+            className="rounded-full border-white/15"
             onClick={onBack}
           >
             <ArrowLeft className="size-4" aria-hidden />

@@ -37,7 +37,7 @@ export function StepSummary({ selected, onBack }: StepSummaryProps) {
   const yearlyTry = estimatedYearlyBillTry(yearlyKwh);
 
   return (
-    <div className="min-h-[calc(100dvh-5.5rem)] bg-zinc-50 px-4 py-8 sm:px-6 sm:py-12">
+    <div className="min-h-[calc(100dvh-5.5rem)] bg-transparent px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-start gap-3">
           <Sun
@@ -46,7 +46,7 @@ export function StepSummary({ selected, onBack }: StepSummaryProps) {
             aria-hidden
           />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Tahmini enerji özeti
             </h1>
             <p className="text-muted-foreground mt-2 text-sm sm:text-base">
@@ -65,26 +65,26 @@ export function StepSummary({ selected, onBack }: StepSummaryProps) {
             </p>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-zinc-100 bg-zinc-50/80 p-4">
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
               <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
                 Günlük (tahmini)
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-zinc-900">
+              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                 {(dailyWh / 1000).toLocaleString("tr-TR", {
                   maximumFractionDigits: 2,
                 })}{" "}
-                <span className="text-lg font-semibold text-zinc-600">kWh</span>
+                <span className="text-lg font-semibold text-muted-foreground">kWh</span>
               </p>
             </div>
-            <div className="rounded-xl border border-zinc-100 bg-zinc-50/80 p-4">
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
               <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
                 Yıllık (tahmini)
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-zinc-900">
+              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                 {yearlyKwh.toLocaleString("tr-TR", {
                   maximumFractionDigits: 0,
                 })}{" "}
-                <span className="text-lg font-semibold text-zinc-600">kWh</span>
+                <span className="text-lg font-semibold text-muted-foreground">kWh</span>
               </p>
             </div>
           </CardContent>

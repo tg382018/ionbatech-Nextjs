@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { brandName, contactHref, ctaSection, footerContent, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
+import { NightFooterBody } from "@/components/yeni/night-footer";
+import { contactHref, ctaSection, solarCalculatorHref } from "@/lib/constants";
 
 /** Sayfayı şafakla kapatır: gün yeniden başlıyor. */
 export function Closing() {
@@ -25,32 +26,7 @@ export function Closing() {
           <path fill="#0c1230" d="M0 70 C 240 20, 460 80, 720 50 S 1180 10, 1440 60 L1440 120 L0 120 Z" />
         </svg>
       </div>
-      <div className="bg-[#0c1230] px-[clamp(1.25rem,6vw,6rem)] pb-10 pt-6">
-        <div className="grid gap-10 md:grid-cols-[1.2fr_1fr_1fr]">
-          <div>
-            <p className="font-[family-name:var(--font-yeni-serif)] text-3xl">{brandName}</p>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/60">{footerContent.tagline}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Keşfet</p>
-            <ul className="mt-3 space-y-2 text-sm text-white/65">
-              <li><a href="#cozumler" className="hover:text-white">Çözümler</a></li>
-              <li><Link href={solarCalculatorHref} className="hover:text-white">Tasarruf hesaplayıcı</Link></li>
-              <li><Link href="/blog" className="hover:text-white">Blog</Link></li>
-              <li><a href={storeBaseUrl} className="hover:text-white">Mağaza</a></li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">{footerContent.contact.title}</p>
-            <ul className="mt-3 space-y-2 text-sm text-white/65">
-              {footerContent.contact.lines.map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        <p className="mt-10 border-t border-white/10 pt-5 text-xs text-white/45">{footerContent.legal}</p>
-      </div>
+      <NightFooterBody />
     </footer>
   );
 }

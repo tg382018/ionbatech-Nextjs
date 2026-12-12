@@ -23,16 +23,17 @@ export default async function BlogPage() {
   const blogPosts = await getPublishedPosts();
 
   return (
-    <div className="border-b border-border bg-background">
-      <div className="border-b border-border/80 bg-muted/30 py-12 sm:py-16">
-        <Container>
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary">
+    <div>
+      <div className="relative py-10 sm:py-16">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_50%_0%,rgba(126,211,33,0.14),transparent_65%)]" />
+        <Container className="relative">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">
             Blog
           </p>
-          <h1 className="mt-3 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          <h1 className="mt-4 max-w-3xl font-[family-name:var(--font-yeni-serif)] text-[clamp(2.6rem,6vw,5rem)] font-normal leading-[0.98] tracking-[-0.01em] text-foreground">
             Teknik yazılar ve haberler
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground">
             Batarya sistemleri, inverter seçimi ve saha uygulamalarına dair özet
             içerikler.
           </p>
@@ -48,7 +49,7 @@ export default async function BlogPage() {
           <ul className="mx-auto grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-5">
             {blogPosts.map((post, index) => (
               <li key={post.slug}>
-                <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm ring-1 ring-foreground/[0.04] transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
+                <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm transition-[border-color,background-color,transform,box-shadow] duration-300 hover:-translate-y-1 hover:border-primary/40 hover:bg-white/[0.07] hover:shadow-[0_30px_80px_-40px_rgba(126,211,33,0.35)]">
                   <Link
                     href={`/blog/${post.slug}`}
                     className="relative aspect-[16/9] w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

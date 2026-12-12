@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
+import { NightFooter } from "@/components/yeni/night-footer";
 import { SolarCalculatorWizard } from "@/components/solar-calculator/solar-calculator-wizard";
 
 export const metadata: Metadata = {
@@ -13,11 +12,10 @@ export const metadata: Metadata = {
 export default function QuizPage() {
   return (
     <>
-      <SiteHeader />
-      <main className="flex-1">
+      <main className="min-h-svh pt-24 sm:pt-28">
         <SolarCalculatorWizard />
       </main>
-      <SiteFooter />
+      <NightFooter />
     </>
   );
 }

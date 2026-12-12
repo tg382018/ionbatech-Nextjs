@@ -70,3 +70,31 @@
   pointer-events: none;
   z-index: 2;
 }
+
+/* Ortak koyu tema: shadcn token'larını gece paletine çevirir (blog, hesaplayıcı vb.). */
+.theme-night {
+  color-scheme: dark;
+  --background: #060a1c;
+  --foreground: oklch(0.97 0.01 250);
+  --card: oklch(0.2 0.04 270 / 0.7);
+  --card-foreground: oklch(0.97 0.01 250);
+  --popover: #0a1030;
+  --popover-foreground: oklch(0.97 0.01 250);
+  --primary: oklch(0.82 0.19 135);
+  --primary-foreground: #0c1230;
+  --secondary: oklch(1 0 0 / 8%);
+  --secondary-foreground: oklch(0.97 0.01 250);
+  --muted: oklch(1 0 0 / 6%);
+  --muted-foreground: oklch(0.78 0.02 260);
+  --accent: oklch(1 0 0 / 10%);
+  --accent-foreground: oklch(0.97 0.01 250);
+  --destructive: oklch(0.72 0.19 22);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.82 0.19 135);
+}
+.theme-night .blog-content { color: rgba(255, 255, 255, 0.82); }
+.theme-night .blog-content :where(strong, b) { color: #fff; }
+.theme-night .blog-content :where(pre, code) { background: rgba(255, 255, 255, 0.07); border-radius: 0.5rem; }
+.theme-night .blog-content :where(pre) { padding: 0.9rem 1rem; overflow-x: auto; }
+.theme-night .blog-content :where(code):not(pre code) { padding: 0.1em 0.35em; }

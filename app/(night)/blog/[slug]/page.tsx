@@ -47,7 +47,7 @@ export default async function BlogPostPage({ params }: Props) {
   }
 
   return (
-    <article className="border-b border-border bg-background">
+    <article>
       <Container className="py-10 sm:py-14">
         <Link
           href="/blog"
@@ -59,7 +59,7 @@ export default async function BlogPostPage({ params }: Props) {
 
         <header className="mx-auto mt-8 max-w-3xl">
           <p className="text-sm font-medium text-primary">{post.author}</p>
-          <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          <h1 className="mt-3 font-[family-name:var(--font-yeni-serif)] text-[clamp(2.2rem,5vw,3.8rem)] font-normal leading-[1.02] tracking-[-0.01em] text-foreground">
             {post.title}
           </h1>
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
@@ -73,7 +73,7 @@ export default async function BlogPostPage({ params }: Props) {
           </div>
         </header>
 
-        <div className="relative mx-auto mt-8 aspect-[21/9] w-full max-w-3xl overflow-hidden rounded-xl bg-muted">
+        <div className="relative mx-auto mt-8 aspect-[21/9] w-full max-w-3xl overflow-hidden rounded-3xl bg-muted ring-1 ring-white/10 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.8)]">
           <Image
             src={post.coverImage.src}
             alt={post.coverImage.alt}
@@ -85,7 +85,7 @@ export default async function BlogPostPage({ params }: Props) {
         </div>
 
         <div
-          className="blog-content mx-auto mt-10 max-w-3xl text-base leading-relaxed text-foreground/90"
+          className="blog-content mx-auto mt-10 max-w-3xl text-[1.05rem] leading-[1.8] text-foreground/90"
           dangerouslySetInnerHTML={{ __html: renderBlogHtml(post.paragraphs) }}
         />
 

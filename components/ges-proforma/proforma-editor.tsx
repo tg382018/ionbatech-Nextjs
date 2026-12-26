@@ -1,7 +1,13 @@
 "use client";
 
-import { FilePlus2, Printer, RotateCcw } from "lucide-react";
+import { Eraser, FilePlus2, ListPlus, Printer, RotateCcw, Search } from "lucide-react";
+import { useState, useTransition } from "react";
 
+import {
+  incrementProformaNoAction,
+  setProformaNoAction,
+} from "@/app/admin/dashboard/ges-proforma/actions";
+import { CatalogDialog } from "@/components/ges-proforma/catalog-dialog";
 import {
   buttonClass,
   Card,
@@ -10,6 +16,7 @@ import {
   orangeClass,
 } from "@/components/ges-proforma/fields";
 import { OfferForm } from "@/components/ges-proforma/offer-form";
+import { ProformaNoControl } from "@/components/ges-proforma/proforma-no-control";
 import { RateCard } from "@/components/ges-proforma/rate-card";
 import {
   AC_CABLE_PRICES,
@@ -17,22 +24,27 @@ import {
   calcTotals,
   type AcCableType,
   type KitInput,
+  type PaymentKey,
   type ProformaItem,
 } from "@/lib/ges-proforma/calc";
+import { fold, type CatalogItem } from "@/lib/ges-proforma/catalog";
 import {
   DEFAULT_DRAFT,
-  INSTALLATION_ROW,
-  KIT_ROW,
-  nextProformaNo,
+  emptyItem,
+  placeItem,
+  setPanelCount,
   useProformaDraft,
   type ProformaDraft,
 } from "@/lib/ges-proforma/draft";
 import type { UsdRate } from "@/lib/ges-proforma/exchange-rate";
 import { fmt, tl, usd } from "@/lib/ges-proforma/format";
+import { formatProformaNo, type ProformaNo } from "@/lib/ges-proforma/proforma-no";
 import { cn } from "@/lib/utils";
 
 const th = "px-1.5 py-2 text-left text-xs font-medium text-stone-500";
 const td = "px-1.5 py-1 align-top";
+const iconButton =
+  "inline-flex size-9 items-center justify-center rounded-md text-stone-500 hover:bg-stone-100 hover:text-stone-900";
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -43,12 +55,27 @@ function Labeled({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: string }) {
+export function ProformaEditor({
+  tcmb,
+  today,
+  initialNo,
+  catalog,
+}: {
+  tcmb: UsdRate | null;
+  today: string;
+  initialNo: ProformaNo | null;
+  catalog: CatalogItem[] | null;
+}) {
+  const [proformaNo, setProformaNo] = useState(initialNo);
+  const [noError, setNoError] = useState<string | null>(null);
+  const [noPending, startNo] = useTransition();
+  /** Listeden seçim: "new" boş satıra ekler, sayı o satırı değiştirir. */
+  const [picking, setPicking] = useState<"new" | number | null>(null);
   const [draft, update] = useProformaDraft();
   const { kit, items } = draft;
   const rate = draft.manualRate ?? tcmb?.value ?? 0;
   const kitResult = calcKit(kit);
-  const totals = calcTotals(items, draft.vat, rate);
+  const totals = calcTotals(items, draft.vat, rate, draft.paymentFactors);
 
   const patch = (p: Partial<ProformaDraft>) => update((d) => ({ ...d, ...p }));
   const setKit = (p: Partial<KitInput>) => update((d) => ({ ...d, kit: { ...d.kit, ...p } }));
@@ -62,14 +89,31 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
   const setBank = (p: Partial<ProformaDraft["bank"]>) =>
     update((d) => ({ ...d, bank: { ...d.bank, ...p } }));
 
+  function changeNo(action: () => ReturnType<typeof incrementProformaNoAction>) {
+    setNoError(null);
+    return new Promise<boolean>((resolve) => {
+      startNo(async () => {
+        try {
+          const res = await action();
+          if (res.ok) setProformaNo(res.value);
+          else setNoError(res.error);
+          resolve(res.ok);
+        } catch {
+          setNoError("Sunucuya ulaşılamadı. Yeniden deneyin.");
+          resolve(false);
+        }
+      });
+    });
+  }
+
+  const setFactor = (key: Exclude<PaymentKey, "cash">, factor: number) =>
+    update((d) => ({ ...d, paymentFactors: { ...d.paymentFactors, [key]: factor } }));
+
   function newProforma() {
     if (!confirm("Sıradaki numarayla yeni proforma açılsın mı? Müşteri bilgileri temizlenir, ürünler kalır.")) return;
-    const year = Number(today.slice(-4));
-    update((d) => ({
-      ...d,
-      proformaNo: nextProformaNo(d.proformaNo, year),
-      customer: DEFAULT_DRAFT.customer,
-    }));
+    void changeNo(incrementProformaNoAction).then((ok) => {
+      if (ok) patch({ customer: DEFAULT_DRAFT.customer });
+    });
   }
 
   function resetTemplate() {
@@ -82,7 +126,9 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
       label={label}
       integer
       value={kit[key] as number}
-      onChange={(n) => setKit({ [key]: n })}
+      onChange={(n) =>
+        key === "panels" ? update((d) => setPanelCount(d, n)) : setKit({ [key]: n })
+      }
       className={orangeClass}
     />
   );
@@ -106,16 +152,19 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
     ac: kitNumber("acMeters", "AC kablo metre"),
   };
 
-  const suggested: Record<number, number> = {
-    [KIT_ROW]: Math.round(kitResult.total * 100) / 100,
-    [INSTALLATION_ROW]: Math.round(kitResult.installation * 100) / 100,
+  /** Malzeme ve montaj satırları için soldaki hesaptan gelen fiyat. */
+  const suggestedPrice = (name: string) => {
+    const n = fold(name);
+    if (n.includes("kurulum malzeme")) return Math.round(kitResult.total * 100) / 100;
+    if (n.includes("montaj hizmet")) return Math.round(kitResult.installation * 100) / 100;
+    return null;
   };
 
   return (
     <div className="space-y-5 print:space-y-0">
       <div className="space-y-5 print:hidden">
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={newProforma} className={buttonClass}>
+          <button type="button" onClick={newProforma} disabled={noPending} className={cn(buttonClass, "disabled:opacity-50")}>
             <FilePlus2 className="size-4" aria-hidden />
             Yeni proforma
           </button>
@@ -202,7 +251,8 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
 
           <div className="min-w-0 space-y-5">
             <Card title="Ürün tablosu" description="Birim fiyat KDV hariç maliyettir, dolar olarak girilir.">
-              <div className="mb-3 w-32">
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                <div className="w-36">
                 <Labeled label="Kar oranı (tüm satırlar)">
                   <NumField
                     label="Kar oranı, tüm satırlar"
@@ -217,9 +267,14 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
                     }
                   />
                 </Labeled>
+                </div>
+                <button type="button" onClick={() => setPicking("new")} className={buttonClass}>
+                  <ListPlus className="size-4" aria-hidden />
+                  Listeden ürün ekle
+                </button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[46rem] text-sm">
+                <table className="w-full min-w-[52rem] text-sm">
                   <thead>
                     <tr className="border-b border-stone-200">
                       <th className={cn(th, "w-7")}>#</th>
@@ -229,10 +284,13 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
                       <th className={cn(th, "w-20")}>Birim</th>
                       <th className={cn(th, "w-36")}>Birim Fiyat (KDV Hariç)</th>
                       <th className={cn(th, "w-28 text-right")}>Toplam Fiyat</th>
+                      <th className={cn(th, "w-20")}><span className="sr-only">İşlemler</span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((item, i) => (
+                    {items.map((item, i) => {
+                      const suggested = suggestedPrice(item.name);
+                      return (
                       <tr key={i} className="border-b border-stone-100">
                         <td className={cn(td, "pt-3 text-stone-500")}>{i + 1}</td>
                         <td className={td}>
@@ -273,21 +331,42 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
                             value={item.price}
                             onChange={(price) => setItem(i, { price })}
                           />
-                          {suggested[i] !== undefined && suggested[i] !== item.price ? (
+                          {suggested !== null && suggested !== item.price ? (
                             <button
                               type="button"
-                              onClick={() => setItem(i, { price: suggested[i] })}
+                              onClick={() => setItem(i, { price: suggested })}
                               className="mt-1 text-left text-xs font-medium text-[#126458] hover:underline"
                             >
-                              Hesaptan al: {usd(suggested[i])}
+                              Hesaptan al: {usd(suggested)}
                             </button>
                           ) : null}
                         </td>
                         <td className={cn(td, "whitespace-nowrap pt-3 text-right tabular-nums")}>
                           {usd(item.qty * item.price)}
                         </td>
+                        <td className={cn(td, "whitespace-nowrap")}>
+                          <button
+                            type="button"
+                            title="Listeden seç"
+                            aria-label={`${i + 1}. satır için listeden seç`}
+                            onClick={() => setPicking(i)}
+                            className={iconButton}
+                          >
+                            <Search className="size-4" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
+                            title="Satırı temizle"
+                            aria-label={`${i + 1}. satırı temizle`}
+                            onClick={() => setItem(i, emptyItem(draft.margin))}
+                            className={iconButton}
+                          >
+                            <Eraser className="size-4" aria-hidden />
+                          </button>
+                        </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -335,6 +414,61 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
               </div>
             </Card>
 
+            <Card
+              title="Alternatif ödemeler"
+              description="Oranı veya tutarı değiştirin, diğeri hesaplanır. Teklif formuna yansır."
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-200">
+                      <th className={th}>Ödeme</th>
+                      <th className={cn(th, "w-32")}>Fark (%)</th>
+                      <th className={cn(th, "w-40")}>Tutar ($)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {totals.payments.map(({ key, label, factor, usd: amount }) =>
+                      key === "cash" ? null : (
+                        <tr key={key} className="border-b border-stone-100">
+                          <td className={cn(td, "align-middle")}>{label}</td>
+                          <td className={td}>
+                            <NumField
+                              label={`${label} fark yüzdesi`}
+                              grouped={false}
+                              value={(factor - 1) * 100}
+                              onChange={(n) => setFactor(key, 1 + n / 100)}
+                            />
+                          </td>
+                          <td className={td}>
+                            {totals.total > 0 ? (
+                              <NumField
+                                label={`${label} tutarı`}
+                                value={Math.round(amount * 100) / 100}
+                                onChange={(n) => {
+                                  if (n > 0) setFactor(key, n / totals.total);
+                                }}
+                              />
+                            ) : (
+                              <span className="block py-2 text-stone-500">Önce ürün fiyatı girin</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <button
+                type="button"
+                onClick={() => patch({ paymentFactors: DEFAULT_DRAFT.paymentFactors })}
+                className={cn(buttonClass, "mt-3")}
+              >
+                <RotateCcw className="size-4" aria-hidden />
+                Varsayılan oranlara dön
+              </button>
+            </Card>
+
             <Card title="Teklif bilgileri" description="Bu tarayıcıda saklanır. Banka bilgilerini bir kez girmeniz yeterli.">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Labeled label="Müşteri">
@@ -348,9 +482,6 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
                 </Labeled>
                 <Labeled label="İletişim">
                   <input className={inputClass} value={draft.customer.contact} onChange={(e) => setCustomer({ contact: e.target.value })} />
-                </Labeled>
-                <Labeled label="Proforma No">
-                  <input className={inputClass} value={draft.proformaNo} onChange={(e) => patch({ proformaNo: e.target.value })} />
                 </Labeled>
                 <Labeled label="KDV %">
                   <NumField label="KDV yüzdesi" grouped={false} value={draft.vat} onChange={(vat) => patch({ vat })} />
@@ -369,8 +500,9 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-t border-stone-200 pt-5">
           <h2 className="text-lg font-semibold text-stone-900">Fiyat teklif formu</h2>
+          <div className="flex flex-col gap-3 sm:items-end">
           <button
             type="button"
             onClick={() => window.print()}
@@ -379,10 +511,34 @@ export function ProformaEditor({ tcmb, today }: { tcmb: UsdRate | null; today: s
             <Printer className="size-4" aria-hidden />
             Yazdır / PDF kaydet
           </button>
+          <ProformaNoControl
+            current={proformaNo}
+            pending={noPending}
+            error={noError}
+            onIncrement={() => void changeNo(incrementProformaNoAction)}
+            onSet={(no) => changeNo(() => setProformaNoAction(no))}
+          />
+          </div>
         </div>
       </div>
 
-      <OfferForm draft={draft} rate={rate} today={today} />
+      <OfferForm
+        draft={draft}
+        rate={rate}
+        today={today}
+        proformaNo={proformaNo ? formatProformaNo(proformaNo) : ""}
+      />
+      {picking !== null ? (
+        <CatalogDialog
+          items={catalog}
+          title={picking === "new" ? "Listeden ürün ekle" : `${picking + 1}. satır için ürün seç`}
+          onClose={() => setPicking(null)}
+          onPick={(item) => {
+            update((d) => placeItem(d, picking === "new" ? null : picking, item));
+            setPicking(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

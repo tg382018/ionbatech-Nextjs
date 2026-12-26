@@ -1,10 +1,15 @@
 import { ProformaEditor } from "@/components/ges-proforma/proforma-editor";
+import { loadCatalog, loadProformaNo } from "@/lib/ges-proforma/db";
 import { fetchUsdRate } from "@/lib/ges-proforma/exchange-rate";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminGesProformaPage() {
-  const tcmb = await fetchUsdRate();
+  const [tcmb, proformaNo, catalog] = await Promise.all([
+    fetchUsdRate(),
+    loadProformaNo(),
+    loadCatalog(),
+  ]);
   const today = new Intl.DateTimeFormat("tr-TR", {
     timeZone: "Europe/Istanbul",
     day: "2-digit",
@@ -23,7 +28,7 @@ export default async function AdminGesProformaPage() {
         </p>
       </header>
       <div className="mt-6 print:mt-0">
-        <ProformaEditor tcmb={tcmb} today={today} />
+        <ProformaEditor tcmb={tcmb} today={today} initialNo={proformaNo} catalog={catalog} />
       </div>
     </div>
   );

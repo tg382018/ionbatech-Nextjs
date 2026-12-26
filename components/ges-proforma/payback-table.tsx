@@ -14,7 +14,7 @@ const cell = "whitespace-nowrap border border-stone-200 px-3 py-2 text-right";
 export function PaybackTable({ tcmb }: { tcmb: UsdRate | null }) {
   const [draft, update] = useProformaDraft();
   const rate = draft.manualRate ?? tcmb?.value ?? 0;
-  const { payments } = calcTotals(draft.items, draft.vat, rate);
+  const { payments } = calcTotals(draft.items, draft.vat, rate, draft.paymentFactors);
   const investment = payments.find((p) => p.key === draft.payment)?.try ?? 0;
   const { yearlyBill, scenarios } = calcPayback(draft.monthlyBill, investment);
 

@@ -45,12 +45,14 @@ export function OfferForm({
   draft,
   rate,
   today,
+  proformaNo,
 }: {
   draft: ProformaDraft;
   rate: number;
   today: string;
+  proformaNo: string;
 }) {
-  const totals = calcTotals(draft.items, draft.vat, rate);
+  const totals = calcTotals(draft.items, draft.vat, rate, draft.paymentFactors);
   const items = draft.items.filter((i) => i.name.trim() !== "" || i.qty * i.price > 0);
   const { customer, bank } = draft;
 
@@ -88,7 +90,7 @@ export function OfferForm({
       />
 
       <div className="my-3 flex justify-between font-medium">
-        <span>Proforma No : {draft.proformaNo}</span>
+        <span>Proforma No : {proformaNo}</span>
         <span>Tarih : {today}</span>
       </div>
 
@@ -105,7 +107,7 @@ export function OfferForm({
         </thead>
         <tbody>
           {items.map((item, i) => (
-            <tr key={i}>
+            <tr key={i} className="break-inside-avoid">
               <td className={cell}>{i + 1}</td>
               <td className={`${cell} break-words`}>{item.name}</td>
               <td className={`${cell} text-right tabular-nums`}>

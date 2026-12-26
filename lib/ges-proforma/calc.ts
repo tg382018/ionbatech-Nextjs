@@ -84,8 +84,15 @@ export const PAYMENT_METHODS = [
   { key: "cc6", label: "KK 6 Taksit", factor: 1.04 * 1.155 },
 ] as const;
 export type PaymentKey = (typeof PAYMENT_METHODS)[number]["key"];
+/** Havale fiyatına göre kart çarpanları; admin değiştirebilir. */
+export type PaymentFactors = Record<Exclude<PaymentKey, "cash">, number>;
 
-export function calcTotals(items: ProformaItem[], vatPercent: number, rate: number) {
+export function calcTotals(
+  items: ProformaItem[],
+  vatPercent: number,
+  rate: number,
+  factors: PaymentFactors
+) {
   const vat = 1 + vatPercent / 100;
   const cost = items.reduce((s, i) => s + i.qty * i.price, 0);
   const subtotal = items.reduce((s, i) => s + i.qty * i.price * i.margin, 0);
@@ -99,11 +106,10 @@ export function calcTotals(items: ProformaItem[], vatPercent: number, rate: numb
     totalTry: total * rate,
     profit: total - costWithVat,
     profitTry: (total - costWithVat) * rate,
-    payments: PAYMENT_METHODS.map((m) => ({
-      ...m,
-      usd: total * m.factor,
-      try: total * m.factor * rate,
-    })),
+    payments: PAYMENT_METHODS.map(({ key, label }) => {
+      const factor = key === "cash" ? 1 : factors[key];
+      return { key, label, factor, usd: total * factor, try: total * factor * rate };
+    }),
   };
 }
 

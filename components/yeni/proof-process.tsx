@@ -3,29 +3,9 @@
 import { motion, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 import { useRef, useState } from "react";
 
-import { CountUp } from "@/components/ui/count-up";
-import { processSection, statsSection } from "@/lib/constants";
+import { processSection } from "@/lib/constants";
 
 const SERIF = "font-[family-name:var(--font-yeni-serif)]";
-
-export function Proof() {
-  return (
-    <section aria-label="Rakamlarla IonBATech" className="bg-[#060a1c] px-[clamp(1.25rem,6vw,6rem)] py-[clamp(5rem,14svh,10rem)]">
-      <dl className="grid gap-12 md:grid-cols-3 md:gap-0 md:divide-x md:divide-white/15">
-        {statsSection.stats.map((s) => (
-          <div key={s.key} className="md:px-10 md:first:pl-0 md:last:pr-0">
-            <dd className={`${SERIF} text-[clamp(4.5rem,11vw,9rem)] leading-none tabular-nums`}>
-              <CountUp end={s.value} />
-              {s.format === "plus" ? "+" : null}
-              {s.format === "unit" ? <span className="ml-2 text-[0.4em]">{s.unit}</span> : null}
-            </dd>
-            <dt className="mt-3 text-sm text-white/65">{s.label}</dt>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
 
 /** Sade, editoryal adım listesi: ince çizgiler, büyük numaralar; ilerledikçe satırlar öne çıkar. */
 export function Process() {

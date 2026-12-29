@@ -383,15 +383,15 @@ export const whyUsSection = {
     },
     {
       key: "warranty" as const,
-      title: "25 Yıl Garanti",
+      title: "2 Yıl Garanti",
       description:
-        "Tüm sistemlerimiz 25 yıl performans garantisi ile gelir",
+        "Aksi belirtilmedikçe ürünlerimiz 2 yıl garantilidir",
     },
     {
       key: "nationwide" as const,
       title: "Türkiye Geneli Hizmet",
       description:
-        "81 ilde profesyonel kurulum ve servis hizmeti",
+        "Türkiye genelinde kurulum ve servis hizmeti",
     },
     {
       key: "engineering" as const,
@@ -488,31 +488,6 @@ export const processSection = {
   ],
 } as const;
 
-export const statsSection = {
-  id: "rakamlar",
-  stats: [
-    {
-      key: "systems" as const,
-      value: 500,
-      label: "Kurulu Sistem",
-      format: "plus" as const,
-    },
-    {
-      key: "power" as const,
-      value: 50,
-      label: "Toplam Kurulu Güç",
-      format: "unit" as const,
-      unit: "MW",
-    },
-    {
-      key: "provinces" as const,
-      value: 81,
-      label: "Hizmet Verilen İl",
-      format: "plain" as const,
-    },
-  ],
-} as const;
-
 export const faqSection = {
   id: "sss",
   title: "Sıkça sorulan sorular",
@@ -578,6 +553,23 @@ export const ctaSection = {
   primary: { label: "Teklif Al", href: contactHref },
   secondary: { label: "Süreci İncele", href: "/#surec" },
 } as const;
+
+/** Satıcı kimliği: yasal sayfalar, alt bilgi ve yapısal veri buradan beslenir. */
+export const company = {
+  legalName: "IONBATECH ENERJİ MÜHENDİSLİK SANAYİ VE TİCARET LİMİTED ŞİRKETİ",
+  mersis: "0465165272300001",
+  address: "Mevlana Mah. Şehit Fatih Duman Sk. No:34B, 38280 Talas/Kayseri",
+  kep: "ionbatech@hs01.kep.tr",
+  email: "info@ionbatech.com",
+  phone: "0552 008 96 37",
+} as const;
+
+export const legalLinks = [
+  { label: "İletişim ve şirket bilgileri", href: "/iletisim" },
+  { label: "Gizlilik ve KVKK", href: "/gizlilik" },
+  { label: "Teslimat, iade ve garanti", href: `${storeBaseUrl}/teslimat-ve-iade` },
+  { label: "Mesafeli satış sözleşmesi", href: `${storeBaseUrl}/mesafeli-satis-sozlesmesi` },
+] as const;
 
 export const footerContent = {
   tagline:

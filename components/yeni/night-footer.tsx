@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { brandName, footerContent, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
+import { brandName, company, footerContent, legalLinks, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
 
 /** Koyu temalı alt bilgi gövdesi (ana sayfa kapanışı ve iç sayfalar için ortak). */
 export function NightFooterBody() {
@@ -29,7 +29,13 @@ export function NightFooterBody() {
             </ul>
           </div>
         </div>
-        <p className="mt-10 border-t border-white/10 pt-5 text-xs text-white/45">{footerContent.legal}</p>
+        <nav aria-label="Yasal bilgiler" className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-xs text-white/65">
+          {legalLinks.map((l) => (
+            <a key={l.href} href={l.href} className="hover:text-white">{l.label}</a>
+          ))}
+        </nav>
+        <p className="mt-4 text-xs text-white/45">{company.legalName} · MERSİS {company.mersis}</p>
+        <p className="mt-1 text-xs text-white/45">{footerContent.legal}</p>
       </div>
   );
 }

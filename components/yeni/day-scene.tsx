@@ -347,7 +347,7 @@ export function DayScene() {
             saklıyoruz.
           </h1>
           <p className="mt-6 max-w-[27rem] text-[clamp(1rem,1.25vw,1.2rem)] leading-relaxed text-white/85">
-            Konut, çiftlik ve ticari binalar için solar ve LiFePO₄ depolama sistemleri. Tasarım Kayseri&apos;de, kurulum 81 ilde.
+            Konut, çiftlik ve ticari binalar için solar ve LiFePO₄ depolama sistemleri. Tasarım Kayseri&apos;de, kurulum Türkiye genelinde.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
             <a

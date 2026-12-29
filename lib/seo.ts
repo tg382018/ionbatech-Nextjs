@@ -23,8 +23,8 @@ export const siteKeywords = [
 export const defaultMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default:
-      "IonBATech Batarya Teknolojileri, Enerji Depolama ve Güneş Enerjisi Çözümleri",
+    // Arama sonucunda kesilmemesi için 60 karakterin altında tutulur.
+    default: "IonBATech | Lityum Batarya, İnverter ve Güneş Enerjisi",
     template: "%s | IonBATech",
   },
   description: siteDescription,

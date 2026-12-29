@@ -14,11 +14,22 @@ export type BlogPost = {
   author: string;
   coverImage: { src: string; alt: string };
   paragraphs: string[];
+  faq: { q: string; a: string }[];
 };
 
 function normalizeParagraphs(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((p): p is string => typeof p === "string");
+}
+
+function normalizeFaq(raw: unknown): { q: string; a: string }[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (x): x is { q: string; a: string } =>
+      !!x && typeof x === "object" &&
+      typeof (x as { q?: unknown }).q === "string" &&
+      typeof (x as { a?: unknown }).a === "string",
+  );
 }
 
 function rowToBlogPost(row: BlogPostRow): BlogPost {
@@ -43,6 +54,7 @@ function rowToBlogPost(row: BlogPostRow): BlogPost {
       alt: row.cover_image_alt,
     },
     paragraphs: normalizeParagraphs(row.paragraphs),
+    faq: normalizeFaq(row.faq),
   };
 }
 

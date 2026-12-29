@@ -22,4 +22,6 @@ export type BlogPostRow = {
   status: "draft" | "published";
   seo_tags: string | null;
   updated_at?: string | null;
+  /** [{ q, a }] — yazının SSS bölümü, FAQPage şeması için. */
+  faq?: unknown;
 };

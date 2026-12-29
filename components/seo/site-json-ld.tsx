@@ -1,4 +1,4 @@
-import { company, logoSrc, sameAsLinks, storeBaseUrl } from "@/lib/constants";
+import { company, googleMapsUrl, logoSrc, openingHours, sameAsLinks, storeBaseUrl } from "@/lib/constants";
 import { siteDescription, siteUrl } from "@/lib/seo";
 
 export const organizationId = `${siteUrl}/#organization`;
@@ -21,7 +21,7 @@ export function SiteJsonLd() {
         "@context": "https://schema.org",
         "@graph": [
           {
-            "@type": "Organization",
+            "@type": ["Organization", "LocalBusiness"],
             "@id": organizationId,
             name: "IonBATech",
             alternateName: ["İonBATech", "Ionbatech Enerji"],
@@ -38,6 +38,14 @@ export function SiteJsonLd() {
               addressRegion: "Kayseri",
               postalCode: "38280",
               addressCountry: "TR",
+            },
+            hasMap: googleMapsUrl,
+            image: `${siteUrl}/opengraph-image`,
+            openingHoursSpecification: {
+              "@type": "OpeningHoursSpecification",
+              dayOfWeek: [...openingHours.days],
+              opens: openingHours.opens,
+              closes: openingHours.closes,
             },
             areaServed: { "@type": "Country", name: "Türkiye" },
             knowsAbout: [

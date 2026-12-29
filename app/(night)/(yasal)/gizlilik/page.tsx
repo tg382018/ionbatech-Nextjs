@@ -4,6 +4,8 @@ import { company } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Gizlilik ve KVKK aydınlatma metni",
+  description:
+    "IonBATech gizlilik ve KVKK aydınlatma metni: hangi kişisel verileri hangi amaçla işlediğimiz, kimlerle paylaştığımız, çerezler ve Google Analytics onayı ile başvuru haklarınız.",
   alternates: { canonical: "/gizlilik" },
 };
 

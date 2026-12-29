@@ -85,6 +85,19 @@ export default async function BlogPostPage({ params }: Props) {
           { "@type": "ListItem", position: 3, name: post.title, item: url },
         ],
       },
+      ...(post.faq.length
+        ? [
+            {
+              "@type": "FAQPage",
+              "@id": `${url}#faq`,
+              mainEntity: post.faq.map((f) => ({
+                "@type": "Question",
+                name: f.q,
+                acceptedAnswer: { "@type": "Answer", text: f.a },
+              })),
+            },
+          ]
+        : []),
     ],
   };
 

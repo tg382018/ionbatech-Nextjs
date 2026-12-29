@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { CookiePreferencesButton } from "@/components/analytics/analytics-consent";
-import { brandName, company, footerContent, instagramUrl, legalLinks, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
+import { brandName, company, footerContent, googleReviewsUrl, instagramUrl, legalLinks, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
 
 /** Koyu temalı alt bilgi gövdesi (ana sayfa kapanışı ve iç sayfalar için ortak). */
 export function NightFooterBody() {
@@ -29,6 +29,7 @@ export function NightFooterBody() {
                 <li key={l}>{l}</li>
               ))}
               <li><a href={instagramUrl} className="hover:text-white" rel="me noopener">Instagram</a></li>
+              <li><a href={googleReviewsUrl} className="hover:text-white" rel="noopener" target="_blank">Google yorumlarımız</a></li>
             </ul>
           </div>
         </div>

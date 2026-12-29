@@ -12,7 +12,23 @@ export const gaMeasurementId = process.env.NEXT_PUBLIC_GA_ID || "G-43ZGEXEM61";
 export const instagramUrl = "https://www.instagram.com/ionbatech";
 
 /** Kuruluşu tanıtan resmi profiller (yapısal veri `sameAs`). */
-export const sameAsLinks = [storeBaseUrl, instagramUrl] as const;
+/** Google İşletme Profili (yorumlar ve harita). */
+export const googlePlaceId = "ChIJtXTkVMprKxURhtEiwXar8zs";
+export const googleMapsUrl = `https://www.google.com/maps/place/?q=place_id:${googlePlaceId}`;
+export const googleReviewsUrl = `https://search.google.com/local/reviews?placeid=${googlePlaceId}`;
+export const googleWriteReviewUrl = `https://search.google.com/local/writereview?placeid=${googlePlaceId}`;
+export const googleMapsEmbedUrl =
+  "https://www.google.com/maps?q=Mevlana+Mah.+%C5%9Eehit+Fatih+Duman+Sk.+No%3A34B+Talas+Kayseri&output=embed";
+
+/** Çalışma saatleri (Google İşletme Profili ile aynı). */
+export const openingHours = {
+  text: "Pazartesi–Cumartesi 09:00–19:30, Pazar kapalı",
+  days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  opens: "09:00",
+  closes: "19:30",
+} as const;
+
+export const sameAsLinks = [storeBaseUrl, instagramUrl, googleMapsUrl] as const;
 
 export const navLinks = [
   { label: "Anasayfa", href: "/#anasayfa" },

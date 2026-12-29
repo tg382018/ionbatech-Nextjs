@@ -1,5 +1,3 @@
-import { siteUrl } from "@/lib/seo";
-
 export const brandName = "IonBATech";
 
 /** Served from `public/logo_ionbatech.svg` */
@@ -7,6 +5,14 @@ export const logoSrc = "/logo_ionbatech.svg";
 export const logoAlt = "IonBATech";
 
 export const storeBaseUrl = "https://market.ionbatech.com";
+
+/** Google Analytics 4 ölçüm kimliği. Vercel ortam değişkeni NEXT_PUBLIC_GA_ID verilirse o kullanılır. */
+export const gaMeasurementId = process.env.NEXT_PUBLIC_GA_ID || "G-43ZGEXEM61";
+
+export const instagramUrl = "https://www.instagram.com/ionbatech";
+
+/** Kuruluşu tanıtan resmi profiller (yapısal veri `sameAs`). */
+export const sameAsLinks = [storeBaseUrl, instagramUrl] as const;
 
 export const navLinks = [
   { label: "Anasayfa", href: "/#anasayfa" },
@@ -595,9 +601,6 @@ export const footerContent = {
       "info@ionbatech.com",
     ],
   },
-  social: [
-    { label: "LinkedIn", href: `${siteUrl}` },
-    { label: "Instagram", href: `${siteUrl}` },
-  ],
+  social: [{ label: "Instagram", href: instagramUrl }],
   legal: `© ${new Date().getFullYear()} IonBATech. Tüm hakları saklıdır.`,
 } as const;

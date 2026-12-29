@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Güneş enerjisi tasarruf hesaplayıcısı",
   description:
     "Cihazlarınıza göre tahmini elektrik ihtiyacını ve yıllık tasarruf potansiyelini ücretsiz hesaplayın.",
+  alternates: { canonical: "/quiz" },
 };
 
 export default function QuizPage() {

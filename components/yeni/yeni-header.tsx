@@ -45,6 +45,7 @@ const NAV: NavItem[] = [
   { key: "cozumler", label: "Çözümler", href: "/#cozumler", mega: true },
   { key: "hesaplayici", label: "Hesaplayıcı", href: solarCalculatorHref },
   { key: "blog", label: "Blog", href: "/blog" },
+  { key: "sss", label: "SSS", href: "/sss" },
   { key: "magaza", label: "Mağaza", href: storeBaseUrl, external: true },
 ];
 
@@ -73,6 +74,7 @@ function useActiveKey(pathname: string) {
 
   if (pathname.startsWith("/blog")) return "blog";
   if (pathname.startsWith("/quiz")) return "hesaplayici";
+  if (pathname.startsWith("/sss")) return "sss";
   return section;
 }
 

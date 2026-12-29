@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { brandName, company, footerContent, legalLinks, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
+import { CookiePreferencesButton } from "@/components/analytics/analytics-consent";
+import { brandName, company, footerContent, instagramUrl, legalLinks, solarCalculatorHref, storeBaseUrl } from "@/lib/constants";
 
 /** Koyu temalı alt bilgi gövdesi (ana sayfa kapanışı ve iç sayfalar için ortak). */
 export function NightFooterBody() {
@@ -17,6 +18,7 @@ export function NightFooterBody() {
               <li><Link href="/#cozumler" className="hover:text-white">Çözümler</Link></li>
               <li><Link href={solarCalculatorHref} className="hover:text-white">Tasarruf hesaplayıcı</Link></li>
               <li><Link href="/blog" className="hover:text-white">Blog</Link></li>
+              <li><Link href="/sss" className="hover:text-white">Sıkça sorulan sorular</Link></li>
               <li><a href={storeBaseUrl} className="hover:text-white">Mağaza</a></li>
             </ul>
           </div>
@@ -26,6 +28,7 @@ export function NightFooterBody() {
               {footerContent.contact.lines.map((l) => (
                 <li key={l}>{l}</li>
               ))}
+              <li><a href={instagramUrl} className="hover:text-white" rel="me noopener">Instagram</a></li>
             </ul>
           </div>
         </div>
@@ -33,6 +36,7 @@ export function NightFooterBody() {
           {legalLinks.map((l) => (
             <a key={l.href} href={l.href} className="hover:text-white">{l.label}</a>
           ))}
+          <CookiePreferencesButton className="hover:text-white" />
         </nav>
         <p className="mt-4 text-xs text-white/45">{company.legalName} · MERSİS {company.mersis}</p>
         <p className="mt-1 text-xs text-white/45">{footerContent.legal}</p>

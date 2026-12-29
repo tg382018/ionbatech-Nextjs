@@ -49,8 +49,7 @@ export const defaultMetadata: Metadata = {
   robots: {
     index: true,
     follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
   },
-  alternates: {
-    canonical: "/",
-  },
+  // Kanonik adres her sayfada ayrıca verilir; burada verilirse tüm sayfalar ana sayfayı gösterir.
 };

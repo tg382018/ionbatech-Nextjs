@@ -12,7 +12,10 @@ export const metadata: Metadata = {
   title: "Blog",
   description:
     "Enerji depolama, solar ve sistem entegrasyonu hakkında teknik yazılar ve güncellemeler.",
+  alternates: { canonical: "/blog" },
   openGraph: {
+    url: "/blog",
+    images: "/opengraph-image",
     title: "Blog",
     description:
       "Enerji depolama, solar ve sistem entegrasyonu hakkında teknik yazılar ve güncellemeler.",

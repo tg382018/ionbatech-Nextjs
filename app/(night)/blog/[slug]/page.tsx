@@ -5,11 +5,15 @@ import { ArrowLeft, Clock } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { Container } from "@/components/layout/container";
+import { JsonLd, organizationId } from "@/components/seo/site-json-ld";
+import { storeBaseUrl } from "@/lib/constants";
+import { plainTextFromHtml } from "@/lib/blog-content";
 import {
   formatBlogDate,
   getPublishedPostBySlug,
 } from "@/lib/blog-data";
 import { renderBlogHtml } from "@/lib/sanitize-blog-html";
+import { siteUrl } from "@/lib/seo";
 
 export const revalidate = 60;
 
@@ -24,7 +28,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: post.title,
     description: post.excerpt,
+    keywords: post.tags,
+    alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
+      type: "article",
+      url: `/blog/${post.slug}`,
+      publishedTime: post.publishedAt,
+      modifiedTime: post.updatedAt,
+      authors: [post.author],
       title: post.title,
       description: post.excerpt,
       images: [
@@ -46,8 +57,40 @@ export default async function BlogPostPage({ params }: Props) {
     notFound();
   }
 
+  const url = `${siteUrl}/blog/${post.slug}`;
+  const bodyText = plainTextFromHtml(post.paragraphs.join(" "));
+  const articleLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "@id": `${url}#article`,
+        mainEntityOfPage: url,
+        headline: post.title,
+        description: post.excerpt,
+        image: [post.coverImage.src],
+        datePublished: post.publishedAt,
+        dateModified: post.updatedAt,
+        inLanguage: "tr-TR",
+        wordCount: bodyText ? bodyText.split(" ").length : undefined,
+        keywords: post.tags.length ? post.tags.join(", ") : undefined,
+        author: { "@type": "Organization", name: post.author, url: siteUrl },
+        publisher: { "@id": organizationId },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Ana sayfa", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Blog", item: `${siteUrl}/blog` },
+          { "@type": "ListItem", position: 3, name: post.title, item: url },
+        ],
+      },
+    ],
+  };
+
   return (
     <article>
+      <JsonLd data={articleLd} />
       <Container className="py-10 sm:py-14">
         <Link
           href="/blog"
@@ -89,7 +132,19 @@ export default async function BlogPostPage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: renderBlogHtml(post.paragraphs) }}
         />
 
-        <div className="mx-auto mt-14 max-w-3xl border-t border-border pt-10">
+        <aside className="mx-auto mt-14 max-w-3xl rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+          <p className="font-semibold text-foreground">Projeniz için ürün mü arıyorsunuz?</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Batarya, inverter, güneş paneli ve paket sistemleri mağazamızda inceleyebilir; sistem
+            seçimi için bize danışabilirsiniz.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+            <a href={storeBaseUrl} className="text-primary hover:text-primary/85">Mağazaya git</a>
+            <Link href="/sss" className="text-primary hover:text-primary/85">Sıkça sorulan sorular</Link>
+          </div>
+        </aside>
+
+        <div className="mx-auto mt-10 max-w-3xl border-t border-border pt-10">
           <Link
             href="/blog"
             className="inline-flex items-center gap-2 font-semibold text-primary hover:text-primary/85"

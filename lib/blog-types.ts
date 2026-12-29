@@ -21,4 +21,5 @@ export type BlogPostRow = {
   paragraphs: string[] | unknown;
   status: "draft" | "published";
   seo_tags: string | null;
+  updated_at?: string | null;
 };

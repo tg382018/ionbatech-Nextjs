@@ -7,6 +7,9 @@ export type BlogPost = {
   title: string;
   excerpt: string;
   publishedAt: string;
+  /** Son düzenleme (ISO). Yoksa yayın tarihi kullanılır. */
+  updatedAt: string;
+  tags: string[];
   readingMinutes: number;
   author: string;
   coverImage: { src: string; alt: string };
@@ -28,6 +31,11 @@ function rowToBlogPost(row: BlogPostRow): BlogPost {
     title: row.title,
     excerpt: row.excerpt,
     publishedAt: publishedAt.slice(0, 10),
+    updatedAt: (row.updated_at ?? publishedAt).slice(0, 10),
+    tags: (row.seo_tags ?? "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
     readingMinutes: row.reading_minutes,
     author: row.author,
     coverImage: {
